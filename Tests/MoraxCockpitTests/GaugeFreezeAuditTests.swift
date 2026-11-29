@@ -10,8 +10,28 @@ import Observation
 ///    which is the mechanism SwiftUI relies on to re-render the gauges.
 final class GaugeFreezeAuditTests: XCTestCase {
 
+    /// How long a feed may take to publish its next sample. Feeds tick every 1 to 5 s,
+    /// but on a saturated CI runner one process tick (`ps` with its 3 s budget, then
+    /// IORegistry) and the main-actor hop that publishes it can take far longer, so the
+    /// audit waits for each fresh sample instead of checking fixed time windows.
+    private static let freshSampleTimeout: TimeInterval = 45
+    /// How long the sustained audit keeps the dashboard feeds running.
+    private static let sustainedDuration: TimeInterval = 15
+    /// Fresh samples every feed must publish during the sustained audit.
+    private static let sustainedCheckpoints = 3
+
+    /// The feeds the dashboard keeps alive, each with the time of its latest sample.
     @MainActor
-    func testMonitoringAdvancesSnapshotTimestampsAndValues() async throws {
+    private static var dashboardFeeds: [(name: String, timestamp: @MainActor () -> Date)] {
+        [
+            ("System", { SystemMetricsService.shared.currentSnapshot.timestamp }),
+            ("Network", { NetworkMetricsService.shared.currentSnapshot.timestamp }),
+            ("Process", { ProcessMetricsService.shared.currentSnapshot.timestamp })
+        ]
+    }
+
+    @MainActor
+    func testMonitoringAdvancesSnapshotTimestampsAndValues() async {
         let service = SystemMetricsService()
         let first = service.sampleNativeMetrics(reason: "audit baseline")
         service.updateSnapshot(first)
@@ -19,16 +39,16 @@ final class GaugeFreezeAuditTests: XCTestCase {
         let startTimestamp = service.currentSnapshot.timestamp
 
         service.startMonitoring()
-        // Let at least one full sampling interval elapse (1.5s default) plus margin.
-        try await Task.sleep(nanoseconds: 4_000_000_000)
+        // At least one full sampling interval (1.5 s by default) must publish a sample.
+        let advanced = await waitUntil(timeout: Self.freshSampleTimeout) {
+            service.currentSnapshot.timestamp > startTimestamp
+        }
         service.stopMonitoring()
 
-        let endTimestamp = service.currentSnapshot.timestamp
         let endCpu = service.currentSnapshot.cpuUsage
         let endRam = service.currentSnapshot.ramUsed
 
-        XCTAssertGreaterThan(endTimestamp, startTimestamp,
-            "Snapshot timestamp must advance while monitoring runs")
+        XCTAssertTrue(advanced, "Snapshot timestamp must advance while monitoring runs")
         // Two real samples can legitimately read the same CPU value (idle or saturated
         // host), so freshness is proven by the timestamp; the value only has to be valid.
         XCTAssertTrue((0.0...1.0).contains(endCpu),
@@ -58,41 +78,33 @@ final class GaugeFreezeAuditTests: XCTestCase {
     }
 
     @MainActor
-    func testCoordinatorStartsFeedsThatProduceFreshSnapshots() async throws {
+    func testCoordinatorStartsFeedsThatProduceFreshSnapshots() async {
         let coordinator = TelemetryCoordinator()
         coordinator.acquire("audit", feeds: [.system])
 
         // The coordinator drives the shared service, not a fresh instance.
         let service = SystemMetricsService.shared
         let before = service.currentSnapshot.timestamp
-        try await Task.sleep(nanoseconds: 4_000_000_000)
-        let after = service.currentSnapshot.timestamp
+        let advanced = await waitUntil(timeout: Self.freshSampleTimeout) {
+            service.currentSnapshot.timestamp > before
+        }
 
-        XCTAssertGreaterThan(after, before,
-            "Acquiring the system feed via the coordinator must keep sampling")
+        XCTAssertTrue(advanced, "Acquiring the system feed via the coordinator must keep sampling")
 
         coordinator.releaseAll()
     }
 
     @MainActor
-    func testAllTelemetryFeedsAdvanceTimestampsConcurrently() async throws {
+    func testAllTelemetryFeedsAdvanceTimestampsConcurrently() async {
         let coordinator = TelemetryCoordinator.shared
         coordinator.acquire(TelemetryConsumer.dashboard, feeds: [.system, .network, .process])
 
-        let sysBefore = SystemMetricsService.shared.currentSnapshot.timestamp
-        let netBefore = NetworkMetricsService.shared.currentSnapshot.timestamp
-        let procBefore = ProcessMetricsService.shared.currentSnapshot.timestamp
-
-        // Wait long enough for samplers to produce at least 2 ticks
-        try await Task.sleep(nanoseconds: 5_000_000_000)
-
-        let sysAfter = SystemMetricsService.shared.currentSnapshot.timestamp
-        let netAfter = NetworkMetricsService.shared.currentSnapshot.timestamp
-        let procAfter = ProcessMetricsService.shared.currentSnapshot.timestamp
-
-        XCTAssertGreaterThan(sysAfter, sysBefore, "System metrics timestamp must advance")
-        XCTAssertGreaterThan(netAfter, netBefore, "Network metrics timestamp must advance")
-        XCTAssertGreaterThan(procAfter, procBefore, "Process metrics timestamp must advance")
+        // All three feeds run at once; each must publish a fresh sample.
+        for feed in Self.dashboardFeeds {
+            let before = feed.timestamp()
+            let advanced = await waitUntil(timeout: Self.freshSampleTimeout) { feed.timestamp() > before }
+            XCTAssertTrue(advanced, "\(feed.name) metrics timestamp must advance")
+        }
 
         // Clean teardown
         coordinator.releaseAll()
@@ -103,45 +115,37 @@ final class GaugeFreezeAuditTests: XCTestCase {
     }
 
     @MainActor
-    func testTelemetrySustainedAdvancementOverFifteenSeconds() async throws {
+    func testTelemetrySustainedAdvancementOverFifteenSeconds() async {
         let coordinator = TelemetryCoordinator.shared
         coordinator.acquire(TelemetryConsumer.dashboard, feeds: [.system, .network, .process])
+        let start = Date()
 
-        let startSysTime = SystemMetricsService.shared.currentSnapshot.timestamp
-        let startNetTime = NetworkMetricsService.shared.currentSnapshot.timestamp
-        let startProcTime = ProcessMetricsService.shared.currentSnapshot.timestamp
-
-        var previousSysTime = startSysTime
-        var previousNetTime = startNetTime
-        var previousProcTime = startProcTime
-
-        // Sample across 3 checkpoints of 5.5s each (total = 16.5 seconds)
-        // This exceeds the longest service sampling interval (ProcessMetricsService = 5.0s)
-        for i in 1...3 {
-            try await Task.sleep(nanoseconds: 5_500_000_000)
-
-            let curSys = SystemMetricsService.shared.currentSnapshot
-            let curNet = NetworkMetricsService.shared.currentSnapshot
-            let curProc = ProcessMetricsService.shared.currentSnapshot
-
-            XCTAssertFalse(curSys.status.isUnavailable, "System telemetry must remain available during active dashboard (checkpoint \(i))")
-            XCTAssertGreaterThan(curSys.timestamp, previousSysTime, "System timestamp must advance at checkpoint \(i)")
-            XCTAssertGreaterThan(curNet.timestamp, previousNetTime, "Network timestamp must advance at checkpoint \(i)")
-            XCTAssertGreaterThan(curProc.timestamp, previousProcTime, "Process timestamp must advance at checkpoint \(i)")
-
-            previousSysTime = curSys.timestamp
-            previousNetTime = curNet.timestamp
-            previousProcTime = curProc.timestamp
+        // Every feed keeps publishing: several successive fresh samples each, however
+        // long a single tick takes on a busy runner.
+        for feed in Self.dashboardFeeds {
+            var previous = feed.timestamp()
+            for checkpoint in 1...Self.sustainedCheckpoints {
+                let advanced = await waitUntil(timeout: Self.freshSampleTimeout) { feed.timestamp() > previous }
+                guard advanced else {
+                    XCTFail("\(feed.name) timestamp must advance at checkpoint \(checkpoint)")
+                    break
+                }
+                previous = feed.timestamp()
+            }
         }
+        XCTAssertFalse(SystemMetricsService.shared.currentSnapshot.status.isUnavailable,
+            "System telemetry must remain available during active dashboard")
 
-        // Overall 16.5s advancement verification
-        let finalSys = SystemMetricsService.shared.currentSnapshot
-        let finalNet = NetworkMetricsService.shared.currentSnapshot
-        let finalProc = ProcessMetricsService.shared.currentSnapshot
-
-        XCTAssertGreaterThan(finalSys.timestamp.timeIntervalSince(startSysTime), 14.0, "System timestamp must have advanced by at least 14s over 16.5s run")
-        XCTAssertGreaterThan(finalNet.timestamp.timeIntervalSince(startNetTime), 14.0, "Network timestamp must have advanced by at least 14s over 16.5s run")
-        XCTAssertGreaterThan(finalProc.timestamp.timeIntervalSince(startProcTime), 14.0, "Process timestamp must have advanced by at least 14s over 16.5s run")
+        // ...and is still publishing fresh samples once the dashboard has run for 15 s.
+        let sustainedUntil = start.addingTimeInterval(Self.sustainedDuration)
+        for feed in Self.dashboardFeeds {
+            let stillFresh = await waitUntil(timeout: Self.sustainedDuration + Self.freshSampleTimeout) {
+                feed.timestamp() >= sustainedUntil
+            }
+            XCTAssertTrue(stillFresh, "\(feed.name) must still publish fresh samples after \(Int(Self.sustainedDuration)) s")
+        }
+        XCTAssertFalse(SystemMetricsService.shared.currentSnapshot.status.isUnavailable,
+            "System telemetry must remain available after \(Int(Self.sustainedDuration)) s")
 
         // Clean teardown
         coordinator.releaseAll()

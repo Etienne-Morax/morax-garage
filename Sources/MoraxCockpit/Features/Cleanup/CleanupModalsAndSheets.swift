@@ -19,7 +19,7 @@ struct ConfirmationModalView: View {
                     .foregroundStyle(MoraxTheme.oxbloodRed)
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(needsTypedConfirmation ? "Destructive Confirmation Required" : "Confirm Move to Trash")
+                    Text(hasDestructive ? "Destructive Confirmation Required" : (isLargeBatch ? "Large Batch Confirmation Required" : "Confirm Move to Trash"))
                         .font(.title3.weight(.bold))
                         .foregroundStyle(MoraxTheme.textPrimary)
                     Text("Items will be moved to macOS Trash. Nothing is permanently deleted.")
@@ -42,7 +42,7 @@ struct ConfirmationModalView: View {
                 }
                 
                 HStack {
-                    Text("Estimated space freed:")
+                    Text("Moved to the Trash (freed once emptied):")
                         .font(.subheadline)
                         .foregroundStyle(MoraxTheme.textSecondary)
                     Spacer()
@@ -111,7 +111,7 @@ struct ConfirmationModalView: View {
                             .foregroundStyle(MoraxTheme.oxbloodRed)
                     }
                     
-                    Text("Type TRASH to confirm moving destructive items:")
+                    Text(hasDestructive ? "Type TRASH to confirm moving destructive items:" : "Type TRASH to confirm moving this large batch:")
                         .font(.caption2)
                         .foregroundStyle(MoraxTheme.textSecondary)
                     
@@ -138,14 +138,17 @@ struct ConfirmationModalView: View {
                 .keyboardShortcut("[", modifiers: .command)
                 
                 Button(action: {
-                    cleanupState.executeTrash(confirmDestructive: true)
+                    cleanupState.executeTrash(
+                        confirmDestructive: hasDestructive,
+                        allowLargeBatch: isLargeBatch
+                    )
                 }) {
                     Text("Move to Trash")
                         .fontWeight(.bold)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(MoraxTheme.oxbloodRed)
-                .disabled(!isConfirmed)
+                .disabled(!isConfirmed || cleanupState.selectionExceedsBatchSizeCap)
             }
         }
         .padding(24)

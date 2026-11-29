@@ -13,45 +13,62 @@ public enum MoraxTheme {
         }))
     }
 
-    // MARK: - Core Blue-Rose Cosmic Modern Brand Tokens
-    // Dark mode preserves exact existing vibrant neon colors; Light mode uses high-contrast WCAG AA counterparts.
-    public static let electricCyan = dynamicColor(dark: "#00E5FF", light: "#0284C7")     // Sky-600 in light (contrast 4.7:1)
-    public static let electricBlue = dynamicColor(dark: "#38BDF8", light: "#0369A1")     // Sky-700 in light (contrast 5.8:1)
-    public static let deepIndigo = dynamicColor(dark: "#6366F1", light: "#4338CA")       // Indigo-700 in light (contrast 7.4:1)
-    public static let neonViolet = dynamicColor(dark: "#8B5CF6", light: "#6D28D9")       // Violet-700 in light (contrast 7.1:1)
-    public static let vividPurple = dynamicColor(dark: "#A855F7", light: "#7E22CE")      // Purple-700 in light (contrast 6.7:1)
-    public static let hotPink = dynamicColor(dark: "#EC4899", light: "#BE185D")          // Pink-700 in light (contrast 6.2:1)
-    public static let neonRose = dynamicColor(dark: "#FF2E93", light: "#BE123C")         // Rose-700 in light (contrast 6.6:1)
-    public static let vividRose = dynamicColor(dark: "#F43F5E", light: "#E11D48")        // Rose-600 in light (contrast 4.9:1)
-    
-    // Status & Accent Colors
+    // MARK: - Morax tokens (tokens.json v1.1.1, docs/MORAX-DESIGN.md)
+    // Vivid tints are for fills/glass/glyphs on dark. Text and informative glyphs
+    // always use the *Text variants (>= 4.5:1 on quiet backgrounds and paper).
+    public static let accent = dynamicColor(dark: "#FFB04A", light: "#FFB04A")
+    public static let accentDeep = dynamicColor(dark: "#FA734D", light: "#FA734D")
+    public static let accentText = dynamicColor(dark: "#FFC173", light: "#8A5000")
+    public static let successText = dynamicColor(dark: "#5CDB9E", light: "#166F46")
+    public static let dangerText = dynamicColor(dark: "#FF8A92", light: "#B4232F")
+    public static let cautionText = dynamicColor(dark: "#FFCC4D", light: "#855400")
+    public static let calmText = dynamicColor(dark: "#8FB0FF", light: "#2A55C4")
+    public static let violetText = dynamicColor(dark: "#B3A8FF", light: "#5A45D0")
+    public static let pinkText = dynamicColor(dark: "#FF8CB3", light: "#B02A63")
+    public static let skyText = dynamicColor(dark: "#8CD9FF", light: "#0B6385")
+    public static let inkText = dynamicColor(dark: "#BFC1FF", light: "#262861")
+    public static let paper = dynamicColor(dark: "#1E2040", light: "#FFFFFF")
+    public static let ink = dynamicColor(dark: "#4A4CA8", light: "#262861")
+    public static let onAccent = dynamicColor(dark: "#1F1300", light: "#1F1300")
+
+    // Legacy aliases: light now resolves to the contrasted *Text variant, dark keeps the vivid tint.
+    public static let electricCyan = dynamicColor(dark: "#00E5FF", light: "#0B6385")
+    public static let electricBlue = dynamicColor(dark: "#38BDF8", light: "#0B6385")
+    public static let deepIndigo = dynamicColor(dark: "#6366F1", light: "#262861")
+    public static let neonViolet = dynamicColor(dark: "#8B5CF6", light: "#5A45D0")
+    public static let vividPurple = dynamicColor(dark: "#A855F7", light: "#5A45D0")
+    public static let hotPink = dynamicColor(dark: "#EC4899", light: "#B02A63")
+    public static let neonRose = dynamicColor(dark: "#FF2E93", light: "#B4232F")
+    public static let vividRose = dynamicColor(dark: "#F43F5E", light: "#B4232F")
+
     public static let inkBlack = Color(hex: "#080612")
     public static let warmOffWhite = Color(hex: "#F8FAFC")
-    public static let oxbloodRed = dynamicColor(dark: "#F43F5E", light: "#DC2626")       // Red-600 in light (contrast 5.0:1)
-    
-    public static let successGreen = dynamicColor(dark: "#10B981", light: "#047857")     // Emerald-700 in light (contrast 5.7:1)
-    public static let warningAmber = dynamicColor(dark: "#F59E0B", light: "#B45309")     // Amber-700 in light (contrast 5.4:1)
-    public static let infoBlue = dynamicColor(dark: "#38BDF8", light: "#0369A1")         // Sky-700 in light (contrast 5.8:1)
-    public static let cleanPurple = dynamicColor(dark: "#A855F7", light: "#7E22CE")      // Purple-700 in light (contrast 6.7:1)
-    public static let cleanRose = dynamicColor(dark: "#FF2E93", light: "#BE123C")        // Rose-700 in light (contrast 6.6:1)
-    public static let cleanCoral = dynamicColor(dark: "#FB7185", light: "#E11D48")       // Rose-600 in light (contrast 4.9:1)
-    public static let cleanCrimson = dynamicColor(dark: "#FF2E93", light: "#9F1239")     // Rose-800 in light (contrast 8.4:1)
-    public static let cleanRuby = dynamicColor(dark: "#E11D74", light: "#9F1239")        // Deep Rose Ruby in light
-    public static let cleanOrange = dynamicColor(dark: "#FB923C", light: "#C2410C")      // Orange-700 in light (contrast 6.0:1)
-    
+    public static let oxbloodRed = dynamicColor(dark: "#F43F5E", light: "#B4232F")
+
+    public static let successGreen = dynamicColor(dark: "#10B981", light: "#166F46")
+    public static let warningAmber = dynamicColor(dark: "#F59E0B", light: "#855400")
+    public static let infoBlue = dynamicColor(dark: "#38BDF8", light: "#2A55C4")
+    public static let cleanPurple = dynamicColor(dark: "#A855F7", light: "#5A45D0")
+    public static let cleanRose = dynamicColor(dark: "#FF2E93", light: "#B4232F")
+    public static let cleanCoral = dynamicColor(dark: "#FB7185", light: "#B4232F")
+    public static let cleanCrimson = dynamicColor(dark: "#FF2E93", light: "#B4232F")
+    public static let cleanRuby = dynamicColor(dark: "#E11D74", light: "#B4232F")
+    public static let cleanOrange = dynamicColor(dark: "#FB923C", light: "#855400")
+
     // MARK: - Dynamic Adaptive Colors (Light & Dark appearance)
-    public static let background: Color = dynamicColor(dark: "#0B0C1E", light: "#F8FAFC")
-    public static let surface: Color = dynamicColor(dark: "#13122B", light: "#FFFFFF")
-    public static let surfaceSubtle: Color = dynamicColor(dark: "#1D1B3E", light: "#F1F5F9")
-    public static let border: Color = dynamicColor(dark: "#2B2857", light: "#CBD5E1")
-    public static let glassBorder: Color = dynamicColor(dark: "#3B3878", light: "#94A3B8")
-    
-    public static let textPrimary: Color = dynamicColor(dark: "#F8FAFC", light: "#0F172A")
-    public static let textSecondary: Color = dynamicColor(dark: "#CBD5E1", light: "#334155")
-    public static let textMuted: Color = dynamicColor(dark: "#8B8FA8", light: "#64748B")
-    public static let textDisabled: Color = dynamicColor(dark: "#8B8FA8", light: "#94A3B8")
-    
-    public static let sidebarBackground: Color = dynamicColor(dark: "#0D0C22", light: "#F1F5F9")
+    // Light background is never flat grey/white: quiet lavender (tokens quiet.light).
+    public static let background: Color = dynamicColor(dark: "#0B0C1E", light: "#EEF0FF")
+    public static let surface: Color = paper
+    public static let surfaceSubtle: Color = dynamicColor(dark: "#1D1B3E", light: "#E0DEFA")
+    public static let border: Color = dynamicColor(dark: "#2B2857", light: "#C7C9E8")
+    public static let glassBorder: Color = dynamicColor(dark: "#3B3878", light: "#FFFFFF")
+
+    public static let textPrimary: Color = dynamicColor(dark: "#F8FAFC", light: "#262861")
+    public static let textSecondary: Color = dynamicColor(dark: "#CBD5E1", light: "#4A4A6A")
+    public static let textMuted: Color = dynamicColor(dark: "#8B8FA8", light: "#5C5C7A")
+    public static let textDisabled: Color = dynamicColor(dark: "#8B8FA8", light: "#8A8AA8")
+
+    public static let sidebarBackground: Color = dynamicColor(dark: "#0D0C22", light: "#EEF0FF")
 }
 
 // MARK: - Blue-Violet Cosmic Modern Background View (Liquid Glass)
@@ -127,54 +144,26 @@ public struct CleanMyMacBackground: View {
                     )
                 }
             } else {
-                // Light mode pearlescent Blue-Violet gradient with subtle translucency for Liquid Glass
-                LinearGradient(
-                    stops: [
-                        .init(color: Color(hex: "#F0F6FF").opacity(0.86), location: 0.0), // Airy celestial sky
-                        .init(color: Color(hex: "#F5F3FF").opacity(0.84), location: 0.5), // Subtle lavender
-                        .init(color: Color(hex: "#EDE9FE").opacity(0.88), location: 1.0)  // Soft light violet (NO red/pink)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                
-                GeometryReader { geo in
-                    let w = geo.size.width
-                    let h = geo.size.height
-                    
-                    // Soft Sky Blue highlight top-left
-                    RadialGradient(
+                // Light mesh (tokens mesh.light): lavender-blue to peach, never flat grey/white.
+                if #available(macOS 15.0, *) {
+                    MeshGradient(
+                        width: 3, height: 3,
+                        points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.5, 0.5], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
                         colors: [
-                            Color(hex: "#38BDF8").opacity(0.15),
-                            Color(hex: "#0284C7").opacity(0.06),
-                            Color.clear
+                            Color(hex: "#E0E5FF"), Color(hex: "#CCD1FF"), Color(hex: "#E0D1FF"),
+                            Color(hex: "#D6E3FF"), Color(hex: "#DBD1FF"), Color(hex: "#F2D6F5"),
+                            Color(hex: "#EFF0FF"), Color(hex: "#FFE0D6"), Color(hex: "#FFD6A8"),
                         ],
-                        center: .topLeading,
-                        startRadius: 20,
-                        endRadius: max(w, h) * 0.65
+                        smoothsColors: true
                     )
-                    
-                    // Soft Light Violet highlight top-right (contrasting with the blue on the left - NO red)
-                    RadialGradient(
-                        colors: [
-                            Color(hex: "#8B5CF6").opacity(0.14),
-                            Color(hex: "#A855F7").opacity(0.07),
-                            Color.clear
+                } else {
+                    LinearGradient(
+                        stops: [
+                            .init(color: Color(hex: "#E0E5FF"), location: 0.0),
+                            .init(color: Color(hex: "#DBD1FF"), location: 0.5),
+                            .init(color: Color(hex: "#FFD6A8"), location: 1.0),
                         ],
-                        center: .topTrailing,
-                        startRadius: 20,
-                        endRadius: max(w, h) * 0.65
-                    )
-                    
-                    // Subtle Indigo/Violet accent bottom-right
-                    RadialGradient(
-                        colors: [
-                            Color(hex: "#6366F1").opacity(0.08),
-                            Color.clear
-                        ],
-                        center: .init(x: 0.70, y: 0.85),
-                        startRadius: 15,
-                        endRadius: max(w, h) * 0.50
+                        startPoint: .topLeading, endPoint: .bottomTrailing
                     )
                 }
             }
@@ -205,15 +194,16 @@ public struct CleanGlassCardModifier: ViewModifier {
     
     public func body(content: Content) -> some View {
         let isDark = colorScheme == .dark
-        
+
         content
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(
                         isDark
                         ? Color(hex: "#12112C").opacity(isHovered ? 0.78 : 0.62)
-                        : Color.white.opacity(isHovered ? 0.98 : 0.92)
+                        : MoraxTheme.paper.opacity(isHovered ? 0.88 : 0.72)
                     )
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -221,7 +211,7 @@ public struct CleanGlassCardModifier: ViewModifier {
                         strokeColor ?? (
                             isDark
                             ? (isHovered ? Color(hex: "#38BDF8").opacity(0.4) : Color(hex: "#2F2B5E").opacity(0.85))
-                            : (isHovered ? MoraxTheme.electricCyan.opacity(0.65) : MoraxTheme.border)
+                            : (isHovered ? MoraxTheme.accent.opacity(0.55) : Color.white.opacity(0.65))
                         ),
                         lineWidth: 1
                     )
@@ -229,17 +219,17 @@ public struct CleanGlassCardModifier: ViewModifier {
             .shadow(
                 color: isDark
                 ? (isHovered ? Color(hex: "#38BDF8").opacity(0.15) : Color.black.opacity(0.25))
-                : (isHovered ? Color(hex: "#0284C7").opacity(0.12) : Color.black.opacity(0.05)),
-                radius: isHovered ? 10 : 5,
+                : MoraxTheme.ink.opacity(isHovered ? 0.10 : 0.06),
+                radius: isHovered ? 10 : 8,
                 x: 0,
-                y: isHovered ? 5 : 2
+                y: 2
             )
     }
 }
 
 extension View {
     public func cleanGlassCard(
-        cornerRadius: CGFloat = 14,
+        cornerRadius: CGFloat = 20,
         strokeColor: Color? = nil,
         hasHoverGlow: Bool = false,
         isHovered: Bool = false

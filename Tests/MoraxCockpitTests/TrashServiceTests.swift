@@ -85,4 +85,83 @@ final class TrashServiceTests: XCTestCase {
             }
         }
     }
+
+    func testBatchCountsVanishedItemsApartFromSafetyGateRefusals() async throws {
+        try await TestFixtures.withTempDirectoryAsync(prefix: "trash_outcomes_test") { tempDir in
+            let customLog = OperationLog(customLogDirectory: tempDir.appendingPathComponent("logs"))
+            let trashService = TrashService(
+                operationLog: customLog,
+                fileTrasher: TestFixtures.fakeTrasher(trashDirectory: tempDir.appendingPathComponent("FakeTrash"))
+            )
+            let scanRoot = tempDir.appendingPathComponent("scan")
+            try FileManager.default.createDirectory(at: scanRoot, withIntermediateDirectories: true)
+
+            let present = scanRoot.appendingPathComponent("present.cache")
+            try Data("cache".utf8).write(to: present)
+            // Removed between the scan and the click, e.g. by a build in that worktree.
+            let vanished = scanRoot.appendingPathComponent("vanished.cache")
+            // Became a link to somewhere outside its scan root: SafetyGate refuses it.
+            let outside = tempDir.appendingPathComponent("outside")
+            try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+            let escaping = scanRoot.appendingPathComponent("escaping")
+            try FileManager.default.createSymbolicLink(at: escaping, withDestinationURL: outside)
+
+            let result = try await trashService.trashBatch(
+                requests: [present, vanished, escaping].map { TrashRequest(url: $0, scanRoot: scanRoot) }
+            )
+
+            XCTAssertEqual(result.succeededCount, 1)
+            XCTAssertEqual(result.missingCount, 1)
+            XCTAssertEqual(result.blockedCount, 1)
+            XCTAssertEqual(result.failedCount, 0)
+            XCTAssertEqual(result.skippedCount, 2)
+            XCTAssertEqual(result.items.first { $0.sourceURL == vanished }?.outcome, .missing)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+            let errorOutcomes = customLog.readEntries(errorsOnly: true).map(\.outcome)
+            XCTAssertFalse(errorOutcomes.contains("FAILED"), "A vanished item is not a failure: \(errorOutcomes)")
+        }
+    }
+}
+
+final class TrashBatchSummaryTests: XCTestCase {
+    func testVanishedItemsAreNotBlamedOnSafetyGateAndTrashedBytesAreNotCalledFreed() {
+        // The 27/11 run: 84 items moved, 9 already gone, none refused.
+        let result = TrashBatchResult(
+            attemptedCount: 93,
+            succeededCount: 84,
+            skippedCount: 9,
+            totalReclaimedBytes: 30_240_000_000,
+            items: [],
+            errors: [],
+            missingCount: 9
+        )
+
+        let summary = TrashBatchSummary(result: result)
+
+        XCTAssertTrue(summary.headline.contains("restent sur le disque"), summary.headline)
+        XCTAssertFalse(summary.headline.contains("récupérés"), summary.headline)
+        XCTAssertEqual(summary.details, ["9 élément(s) avaient déjà disparu depuis l'analyse."])
+    }
+
+    func testEachKindOfSkippedItemGetsItsOwnLine() {
+        let result = TrashBatchResult(
+            attemptedCount: 6,
+            succeededCount: 0,
+            skippedCount: 6,
+            totalReclaimedBytes: 0,
+            items: [],
+            errors: [],
+            missingCount: 1,
+            blockedCount: 2
+        )
+
+        let summary = TrashBatchSummary(result: result)
+
+        XCTAssertEqual(summary.headline, "Aucun élément déplacé vers la Corbeille.")
+        XCTAssertEqual(summary.details, [
+            "1 élément(s) avaient déjà disparu depuis l'analyse.",
+            "2 élément(s) bloqué(s) par SafetyGate.",
+            "3 échec(s) : détails dans le journal des opérations."
+        ])
+    }
 }

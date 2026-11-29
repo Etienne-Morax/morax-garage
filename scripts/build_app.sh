@@ -21,6 +21,29 @@ BUILD_NUMBER="${MORAX_BUILD:-$(date +%Y%m%d%H%M)}"
 # Signing identity: ad-hoc ("-") by default, Developer ID when MORAX_SIGN_IDENTITY is set.
 SIGN_IDENTITY="${MORAX_SIGN_IDENTITY:--}"
 
+# Optional Morax One link: the public OAuth client id of the "garage" client. Builds
+# distributed by Morax One set it; public builds leave it empty and the link stays hidden.
+MORAX_ONE_CLIENT_ID="${MORAX_ONE_CLIENT_ID:-}"
+if [[ ! "$MORAX_ONE_CLIENT_ID" =~ ^[A-Za-z0-9._-]{0,200}$ ]]; then
+    release_fail "MORAX_ONE_CLIENT_ID may only contain letters, digits, '.', '_' and '-' (200 max)"
+fi
+# The OAuth redirect scheme is only registered when the link exists in this build.
+MORAX_ONE_URL_TYPES=""
+if [ -n "$MORAX_ONE_CLIENT_ID" ]; then
+    release_info "Morax One link enabled for this build (client id from MORAX_ONE_CLIENT_ID)."
+    MORAX_ONE_URL_TYPES="<key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.morax.garage.oauth</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>moraxgarage</string>
+            </array>
+        </dict>
+    </array>"
+fi
+
 release_info "Building Morax Garage $VERSION ($BUILD_NUMBER) in Release mode (${BUILD_ARCHS[*]})..."
 cd "$PROJECT_ROOT"
 arm64_slice_dir=""
@@ -135,6 +158,11 @@ cat << EOF > "$MAIN_APP/Contents/Info.plist"
     <true/>
     <key>NSSupportsAutomaticGraphicsSwitching</key>
     <true/>
+
+    <!-- Optional Morax One link: client id and, when set, the moraxgarage:// redirect scheme -->
+    $MORAX_ONE_URL_TYPES
+    <key>MoraxOneClientID</key>
+    <string>$MORAX_ONE_CLIENT_ID</string>
     
     <!-- macOS Security & Privacy TCC Usage Descriptions -->
     <key>NSFullDiskAccessUsageDescription</key>

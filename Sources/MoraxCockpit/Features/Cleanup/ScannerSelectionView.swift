@@ -4,6 +4,8 @@ import MoraxCockpitKit
 struct ScannerSelectionView: View {
     private var stagingService = CleanupStagingService.shared
     @Bindable private var cleanupState = CleanupStateService.shared
+    @State private var purgeModel = ClaudeSpacePurgeModel.shared
+    @State private var isShowingPurge = false
     
     var body: some View {
         ScrollView {
@@ -22,6 +24,9 @@ struct ScannerSelectionView: View {
                 .padding(.top, 12)
                 
                 recurringCachePurgeCard
+                    .frame(maxWidth: 560)
+
+                developerDiskPurgeCard
                     .frame(maxWidth: 560)
 
                 // Top Global Estimation Bar
@@ -220,6 +225,56 @@ struct ScannerSelectionView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 6)
                 .stroke(MoraxTheme.infoBlue.opacity(0.3), lineWidth: 1)
+        )
+        .clipShape(.rect(cornerRadius: 6))
+    }
+
+    /// Opens the « Libérer l'espace » purge of rebuildable leftovers.
+    private var developerDiskPurgeCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "wrench.and.screwdriver.fill")
+                .font(.title3)
+                .foregroundStyle(MoraxTheme.neonRose)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("Libérer l'espace régénérable")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(MoraxTheme.textPrimary)
+                    if purgeModel.isBusy {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                }
+                Text("Dépendances et builds des worktrees Claude et des projets inactifs, simulateurs éteints, anciennes versions de Claude Code, DerivedData, caches d'outils et d'apps. Analyse d'abord, suppression définitive après confirmation.")
+                    .font(.caption2)
+                    .foregroundStyle(MoraxTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            Button(action: {
+                isShowingPurge = true
+            }) {
+                Label("Analyser", systemImage: "sparkles")
+                    .font(.caption.weight(.bold))
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(MoraxTheme.neonRose)
+            .controlSize(.small)
+            .disabled(cleanupState.isScanning)
+            .help("Mesure ce qui se régénère seul, puis propose de le supprimer")
+            .sheet(isPresented: $isShowingPurge) {
+                ClaudeSpacePurgeSheet(model: purgeModel)
+            }
+        }
+        .padding(12)
+        .background(MoraxTheme.neonRose.opacity(0.08))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(MoraxTheme.neonRose.opacity(0.3), lineWidth: 1)
         )
         .clipShape(.rect(cornerRadius: 6))
     }

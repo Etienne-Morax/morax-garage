@@ -49,6 +49,9 @@ public struct AIModelItem: Identifiable, Sendable, Codable, Equatable {
     public let reclaimableBytes: Int64
     public let modifiedDate: Date
     public let details: String
+    /// Latest access to the model's files that the volume recorded (APFS may not update it
+    /// on every read); `nil` when unknown.
+    public let lastAccessDate: Date?
     
     public init(
         provider: AIModelProvider,
@@ -57,7 +60,8 @@ public struct AIModelItem: Identifiable, Sendable, Codable, Equatable {
         totalSizeBytes: Int64,
         reclaimableBytes: Int64,
         modifiedDate: Date,
-        details: String = ""
+        details: String = "",
+        lastAccessDate: Date? = nil
     ) {
         self.id = "\(provider.rawValue):\(name)"
         self.provider = provider
@@ -67,6 +71,7 @@ public struct AIModelItem: Identifiable, Sendable, Codable, Equatable {
         self.reclaimableBytes = reclaimableBytes
         self.modifiedDate = modifiedDate
         self.details = details
+        self.lastAccessDate = lastAccessDate
     }
     
     public var formattedSize: String {

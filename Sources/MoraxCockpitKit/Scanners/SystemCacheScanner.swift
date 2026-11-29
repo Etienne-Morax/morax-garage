@@ -140,6 +140,8 @@ public struct SystemCacheScanner: Sendable {
         progressHandler?("Scanning diagnostic and crash logs...")
         if let logContents = try? fileManager.contentsOfDirectory(at: logsDir, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) {
             for logURL in logContents {
+                // Keep Morax Garage's own operation history intact when cleaning ~/Library/Logs.
+                guard logURL.lastPathComponent.lowercased() != "moraxgarage" else { continue }
                 let size = trashService.calculateSize(url: logURL)
                 guard size > 0 else { continue }
                 let modDate = (try? logURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()

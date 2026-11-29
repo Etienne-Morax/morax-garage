@@ -22,10 +22,12 @@ final class AppSettingsTests: XCTestCase {
         
         XCTAssertTrue(settings.showDockIcon)
         XCTAssertFalse(settings.launchAtLogin)
+        XCTAssertEqual(settings.appearanceMode, .system)
         XCTAssertEqual(settings.updateCheckFrequency, .silent)
         XCTAssertEqual(settings.temperatureUnit, .system)
         XCTAssertTrue(settings.keepMenuBarPosition)
         XCTAssertTrue(settings.macosWidgetsEnabled)
+        XCTAssertEqual(settings.diskBufferTargetGB, 200.0)
         
         // Menu bar defaults
         XCTAssertTrue(settings.menuBarShowIcon)
@@ -42,21 +44,42 @@ final class AppSettingsTests: XCTestCase {
         let settings = AppSettings(defaults: mockDefaults)
         
         settings.showDockIcon = false
+        settings.appearanceMode = .light
         settings.updateCheckFrequency = .daily
         settings.temperatureUnit = .fahrenheit
         settings.menuBarShowRam = true
         settings.menuBarShowNetwork = true
         settings.menuBarShowTemperature = true
+        settings.diskBufferTargetGB = 150.0
         
         // Re-instantiate with the same defaults
         let loadedSettings = AppSettings(defaults: mockDefaults)
         
         XCTAssertFalse(loadedSettings.showDockIcon)
+        XCTAssertEqual(loadedSettings.appearanceMode, .light)
         XCTAssertEqual(loadedSettings.updateCheckFrequency, .daily)
         XCTAssertEqual(loadedSettings.temperatureUnit, .fahrenheit)
         XCTAssertTrue(loadedSettings.menuBarShowRam)
         XCTAssertTrue(loadedSettings.menuBarShowNetwork)
         XCTAssertTrue(loadedSettings.menuBarShowTemperature)
+        XCTAssertEqual(loadedSettings.diskBufferTargetGB, 150.0)
+    }
+
+    @MainActor
+    func testDiskBufferTargetGBClamping() {
+        let settings = AppSettings(defaults: mockDefaults)
+
+        settings.diskBufferTargetGB = 2.0
+        XCTAssertEqual(settings.diskBufferTargetGB, AppSettings.minDiskBufferTargetGB)
+
+        settings.diskBufferTargetGB = 9999.0
+        XCTAssertEqual(settings.diskBufferTargetGB, AppSettings.maxDiskBufferTargetGB)
+
+        settings.diskBufferTargetGB = 123.6
+        XCTAssertEqual(settings.diskBufferTargetGB, 124.0)
+
+        XCTAssertEqual(AppSettings.clampedDiskBufferTargetGB(.nan), AppSettings.defaultDiskBufferTargetGB)
+        XCTAssertEqual(AppSettings.clampedDiskBufferTargetGB(.infinity), AppSettings.defaultDiskBufferTargetGB)
     }
     
     func testTemperatureFormatting() {

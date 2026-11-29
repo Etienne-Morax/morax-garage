@@ -31,12 +31,17 @@ final class CleanupExecuteTrashTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func makeService(failing: Set<String> = [], scanRunner: CleanupStateService.ScanRunner? = nil) -> CleanupStateService {
+    private func makeService(
+        failing: Set<String> = [],
+        scanRunner: CleanupStateService.ScanRunner? = nil,
+        maintenanceRecorder: CleanupStateService.MaintenanceRecorder? = nil
+    ) -> CleanupStateService {
         CleanupStateService(
             customCacheDirectory: cacheDir,
             trashService: TestFixtures.isolatedTrashService(in: rootDir, failing: failing),
             stagingService: CleanupStagingService(),
-            scanRunner: scanRunner
+            scanRunner: scanRunner,
+            maintenanceRecorder: maintenanceRecorder ?? { _, _ in }
         )
     }
 
@@ -48,12 +53,22 @@ final class CleanupExecuteTrashTests: XCTestCase {
         return try item(for: url, tier: tier)
     }
 
-    private func item(for url: URL, tier: RiskTier = .safe) throws -> FileItem {
+    /// Creates a sparse file of `logicalSize` bytes (no real disk use) and its selected FileItem.
+    private func makeSparseItem(_ name: String, logicalSize: Int64, tier: RiskTier) throws -> FileItem {
+        let url = scanDir.appendingPathComponent(name)
+        XCTAssertTrue(FileManager.default.createFile(atPath: url.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(logicalSize))
+        try handle.close()
+        return try item(for: url, tier: tier, sizeBytes: logicalSize)
+    }
+
+    private func item(for url: URL, tier: RiskTier = .safe, sizeBytes: Int64 = 16) throws -> FileItem {
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         let modified = try XCTUnwrap(attributes[.modificationDate] as? Date)
         return FileItem(
             url: url,
-            sizeBytes: 16,
+            sizeBytes: sizeBytes,
             modifiedDate: modified,
             category: .resolveRenderCache,
             riskTier: tier,
@@ -85,6 +100,41 @@ final class CleanupExecuteTrashTests: XCTestCase {
             throw XCTSkip("flow did not complete")
         }
         return result
+    }
+
+    // MARK: - Morax One maintenance signal
+
+    func testCompletedCleanupReportsOneMaintenanceWithItsStartAndEnd() async throws {
+        var recorded: [(startedAt: Date, completedAt: Date)] = []
+        let service = makeService(failing: ["locked.cache"], maintenanceRecorder: { startedAt, completedAt in
+            recorded.append((startedAt, completedAt))
+        })
+        service.scannedItems = [try makeItem("a.cache"), try makeItem("locked.cache")]
+        service.flowState = .results
+        let before = Date()
+
+        service.executeTrash()
+        try await waitForTrashToFinish(service)
+
+        _ = try completedResult(service)
+        XCTAssertEqual(recorded.count, 1, "One cleanup is one maintenance, whatever its size")
+        let entry = try XCTUnwrap(recorded.first)
+        XCTAssertGreaterThanOrEqual(entry.startedAt, before)
+        XCTAssertLessThanOrEqual(entry.startedAt, entry.completedAt)
+    }
+
+    func testCleanupThatMovedNothingReportsNoMaintenance() async throws {
+        var recordedCount = 0
+        let service = makeService(failing: ["locked.cache"], maintenanceRecorder: { _, _ in recordedCount += 1 })
+        service.scannedItems = [try makeItem("locked.cache")]
+        service.flowState = .results
+
+        service.executeTrash()
+        try await waitForTrashToFinish(service)
+
+        let result = try completedResult(service)
+        XCTAssertEqual(result.succeededCount, 0)
+        XCTAssertEqual(recordedCount, 0, "A cleanup that moved nothing is not a maintenance")
     }
 
     // MARK: - Partial failure
@@ -121,23 +171,123 @@ final class CleanupExecuteTrashTests: XCTestCase {
 
     func testBatchRefusedAsAWholeReportsErrorAndKeepsEveryItem() async throws {
         let service = makeService()
-        // A sparse file whose logical size exceeds the 20 GB batch cap: no real disk use.
-        let hugeURL = scanDir.appendingPathComponent("huge.cache")
+        // A rebuild-cost item whose logical size exceeds the 20 GiB batch cap.
+        let huge = try makeSparseItem("huge.cache", logicalSize: SafetyGate.maxBatchSizeBytes + 1, tier: .rebuildCost)
+        let small = try makeItem("small.cache")
+        service.scannedItems = [huge, small]
+        service.flowState = .results
+
+        service.executeTrash()
+        try await waitUntil { service.flowState == .results && service.lastTrashErrorMessage != nil }
+
+        XCTAssertEqual(service.scannedItems.map(\.url), [huge.url, small.url])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: huge.url.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: small.url.path), "Nothing may move when the batch is refused")
+        let message = try XCTUnwrap(service.lastTrashErrorMessage)
+        XCTAssertTrue(message.contains("exceeds the safety cap"), message)
+    }
+
+    func testSafeOnlyBatchOverTheSizeCapIsTrashed() async throws {
+        let service = makeService()
+        // Regenerable caches only: the 20 GiB batch cap does not apply.
+        let huge = try makeSparseItem("huge.cache", logicalSize: SafetyGate.maxBatchSizeBytes + 1, tier: .safe)
+        let small = try makeItem("small.cache")
+        service.scannedItems = [huge, small]
+        service.flowState = .results
+
+        service.executeTrash()
+        try await waitForTrashToFinish(service)
+
+        let result = try completedResult(service)
+        XCTAssertNil(service.lastTrashErrorMessage)
+        XCTAssertEqual(result.succeededCount, 2)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: huge.url.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: small.url.path))
+        XCTAssertTrue(service.scannedItems.isEmpty)
+    }
+
+    func testRefusedBatchMessageReportsTheFullBatchSize() async throws {
+        let service = makeService()
+        let extraSize: Int64 = 1024 * 1024 * 1024
+        // The first item alone crosses the cap; the message must still count the second one.
+        let huge = try makeSparseItem("huge.cache", logicalSize: SafetyGate.maxBatchSizeBytes + 1, tier: .rebuildCost)
+        let extra = try makeSparseItem("extra.cache", logicalSize: extraSize, tier: .safe)
+        service.scannedItems = [huge, extra]
+        service.flowState = .results
+
+        service.executeTrash()
+        try await waitUntil { service.flowState == .results && service.lastTrashErrorMessage != nil }
+
+        let message = try XCTUnwrap(service.lastTrashErrorMessage)
+        let expectedTotal = ByteCountFormatter.string(
+            fromByteCount: SafetyGate.maxBatchSizeBytes + 1 + extraSize,
+            countStyle: .file
+        )
+        XCTAssertTrue(message.contains("Batch size \(expectedTotal) exceeds"), message)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: extra.url.path))
+    }
+
+    // MARK: - Batch size preflight
+
+    func testSelectionPreflightFlagsOnlyOversizedBatchesWithNonSafeItems() throws {
+        let service = makeService()
+        let overCap = SafetyGate.maxBatchSizeBytes + 1
+        func fileItem(_ name: String, size: Int64, tier: RiskTier, selected: Bool = true) -> FileItem {
+            FileItem(url: scanDir.appendingPathComponent(name), sizeBytes: size, modifiedDate: Date(),
+                     category: .devToolCaches, riskTier: tier, isSelected: selected)
+        }
+
+        service.scannedItems = [fileItem("npm", size: overCap, tier: .safe)]
+        XCTAssertFalse(service.selectionExceedsBatchSizeCap, "Safe-only selections are not capped")
+
+        service.scannedItems = [fileItem("npm", size: SafetyGate.maxBatchSizeBytes - 16, tier: .safe), fileItem("DerivedData", size: 16, tier: .rebuildCost)]
+        XCTAssertFalse(service.selectionExceedsBatchSizeCap, "Exactly at the cap is allowed")
+
+        service.scannedItems = [fileItem("npm", size: overCap, tier: .safe), fileItem("DerivedData", size: 16, tier: .rebuildCost)]
+        XCTAssertTrue(service.selectionExceedsBatchSizeCap)
+
+        service.scannedItems = [fileItem("npm", size: overCap, tier: .safe), fileItem("DerivedData", size: 16, tier: .rebuildCost, selected: false)]
+        XCTAssertFalse(service.selectionExceedsBatchSizeCap, "Unselected items do not count")
+    }
+
+    func testConfirmedLargeBatchExceedingCapSucceeds() async throws {
+        let service = makeService()
+        let hugeURL = scanDir.appendingPathComponent("huge-confirmed.cache")
         XCTAssertTrue(FileManager.default.createFile(atPath: hugeURL.path, contents: nil))
         let handle = try FileHandle(forWritingTo: hugeURL)
         try handle.truncate(atOffset: UInt64(SafetyGate.maxBatchSizeBytes) + 1)
         try handle.close()
-        let huge = try item(for: hugeURL)
+        // A rebuild-cost item keeps the batch cap in force: only the confirmation lifts it.
+        let huge = try item(for: hugeURL, tier: .rebuildCost)
+        service.scannedItems = [huge]
+        service.flowState = .results
+
+        service.executeTrash(allowLargeBatch: true)
+        try await waitForTrashToFinish(service)
+
+        let result = try completedResult(service)
+        XCTAssertEqual(result.succeededCount, 1)
+        XCTAssertNil(service.lastTrashErrorMessage)
+        XCTAssertTrue(service.scannedItems.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: hugeURL.path))
+    }
+
+    func testDismissTrashErrorClearsBannerMessage() async throws {
+        let service = makeService()
+        let hugeURL = scanDir.appendingPathComponent("huge-dismiss.cache")
+        XCTAssertTrue(FileManager.default.createFile(atPath: hugeURL.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: hugeURL)
+        try handle.truncate(atOffset: UInt64(SafetyGate.maxBatchSizeBytes) + 1)
+        try handle.close()
+        let huge = try item(for: hugeURL, tier: .rebuildCost)
         service.scannedItems = [huge]
         service.flowState = .results
 
         service.executeTrash()
         try await waitUntil { service.flowState == .results && service.lastTrashErrorMessage != nil }
 
-        XCTAssertEqual(service.scannedItems.map(\.url), [hugeURL])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: hugeURL.path))
-        let message = try XCTUnwrap(service.lastTrashErrorMessage)
-        XCTAssertTrue(message.contains("exceeds the safety cap"), message)
+        service.dismissTrashError()
+        XCTAssertNil(service.lastTrashErrorMessage)
     }
 
     // MARK: - Symlink escape

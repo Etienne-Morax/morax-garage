@@ -140,6 +140,21 @@ public extension ProviderQuotaGauge {
     func isLocallyStale(snapshot: UsageQuotaSnapshot, at now: Date) -> Bool {
         snapshot.isLocallyStale(at: now) || hasOverdueReset(at: now)
     }
+
+    /// Libellé de fraîcheur affiché en pied de carte, avant l'éventuel suffixe
+    /// "périmé". Le libellé propre à la jauge (âge réel du relevé provider)
+    /// est prioritaire dès que la jauge se déclare périmée : le libellé global
+    /// du snapshot (`capturedAt`) peut être frais ("à l'instant") alors que le
+    /// relevé provider date de plusieurs jours. Le libellé global reste utilisé
+    /// pour un cache hors ligne dont la jauge se croit encore fraîche (l'âge du
+    /// cache dépasse alors l'âge figé par le serveur au moment de la capture).
+    func footerBaseLabel(snapshot: UsageQuotaSnapshot, offline: Bool, at now: Date = Date()) -> String {
+        let localStale = isLocallyStale(snapshot: snapshot, at: now)
+        if stale || (!offline && !localStale) {
+            return observedLabel.isEmpty ? snapshot.localObservedLabel(at: now) : observedLabel
+        }
+        return snapshot.localObservedLabel(at: now)
+    }
 }
 
 public extension QuotaWindow {

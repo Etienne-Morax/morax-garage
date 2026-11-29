@@ -22,6 +22,9 @@ struct CleanupResultsView: View {
             if let trashError = cleanupState.lastTrashErrorMessage {
                 trashFailureBanner(message: trashError)
             }
+            if cleanupState.selectionExceedsBatchSizeCap {
+                batchSizeCapBanner
+            }
             
             // Top Bar
             VStack(spacing: 8) {
@@ -114,11 +117,14 @@ struct CleanupResultsView: View {
                                 Image(systemName: "trash")
                                 Text("Trash Selected (\(ByteCountFormatter.string(fromByteCount: cleanupState.totalReclaimableBytes, countStyle: .file)))")
                             }
-                            .foregroundStyle(cleanupState.selectedCount > 0 ? MoraxTheme.oxbloodRed : MoraxTheme.textMuted)
+                            .foregroundStyle(canTrashSelection ? MoraxTheme.oxbloodRed : MoraxTheme.textMuted)
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .disabled(cleanupState.selectedCount == 0)
+                        .disabled(!canTrashSelection)
+                        .help(cleanupState.selectionExceedsBatchSizeCap
+                              ? "Sélection au-dessus de la limite par lot : allège-la pour continuer."
+                              : "Mettre la sélection à la Corbeille")
                     }
                 }
             }
@@ -163,6 +169,10 @@ struct CleanupResultsView: View {
         }
     }
     
+    private var canTrashSelection: Bool {
+        cleanupState.selectedCount > 0 && !cleanupState.selectionExceedsBatchSizeCap
+    }
+
     private func tierHeader(_ tier: RiskTier) -> some View {
         let tierItems = cleanupState.scannedItems.filter { $0.riskTier == tier }
         let tierSize = tierItems.reduce(0) { $0 + $1.sizeBytes }
@@ -286,6 +296,25 @@ struct CleanupResultsView: View {
         .background(MoraxTheme.infoBlue.opacity(0.1))
     }
 
+    /// Preflight for `SafetyGate`'s batch size cap: says why confirming is disabled
+    /// instead of letting the whole batch be refused after the fact.
+    private var batchSizeCapBanner: some View {
+        let selectedSize = ByteCountFormatter.string(fromByteCount: cleanupState.totalReclaimableBytes, countStyle: .file)
+        let capSize = ByteCountFormatter.string(fromByteCount: SafetyGate.maxBatchSizeBytes, countStyle: .file)
+        return HStack(spacing: 8) {
+            Image(systemName: "scalemass.fill")
+                .foregroundStyle(MoraxTheme.warningAmber)
+                .accessibilityHidden(true)
+            Text("Sélection trop lourde pour un seul lot (\(selectedSize)). Avec des éléments Rebuild ou Destructive, un lot est limité à \(capSize) : désélectionne-en une partie ou nettoie en plusieurs fois. Les caches sûrs seuls n'ont pas de limite.")
+                .font(.caption)
+                .foregroundStyle(MoraxTheme.textSecondary)
+            Spacer()
+        }
+        .padding(10)
+        .background(MoraxTheme.warningAmber.opacity(0.1))
+        .accessibilityElement(children: .combine)
+    }
+
     private func trashFailureBanner(message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.octagon.fill")
@@ -295,6 +324,13 @@ struct CleanupResultsView: View {
                 .foregroundStyle(MoraxTheme.textSecondary)
                 .textSelection(.enabled)
             Spacer()
+            Button(action: { cleanupState.dismissTrashError() }) {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(MoraxTheme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss")
         }
         .padding(10)
         .background(MoraxTheme.oxbloodRed.opacity(0.1))

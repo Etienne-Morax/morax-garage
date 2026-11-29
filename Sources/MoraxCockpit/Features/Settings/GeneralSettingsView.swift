@@ -4,7 +4,7 @@ import MoraxCockpitKit
 public struct GeneralSettingsView: View {
     @Bindable private var appSettings = AppSettings.shared
     private var updateService = UpdateService.shared
-    @AppStorage("morax_appearance_mode") private var appearanceMode: AppAppearanceMode = .system
+    @AppStorage(AppSettings.appearanceModeKey) private var appearanceMode: AppAppearanceMode = .system
     @AppStorage(MetaMuseManualQuota.percentKey) private var manualPercent: Double = MetaMuseManualQuota.unset
     @AppStorage(MetaMuseManualQuota.updatedAtKey) private var manualUpdatedAt: Double = 0
     @State private var moleInstalled: Bool = false
@@ -16,6 +16,7 @@ public struct GeneralSettingsView: View {
     @State private var usageConnectionStatus: String?
     @State private var openAIAdminKey: String = OpenAIAdminCredentials.read() ?? ""
     @AppStorage(OpenAICostsService.projectIDDefaultsKey) private var openAIProjectID: String = ""
+    @State private var diskBufferDraft: String = String(format: "%.0f", AppSettings.shared.diskBufferTargetGB)
     private var openAICostsService = OpenAICostsService.shared
     
     public init() {}
@@ -42,6 +43,12 @@ public struct GeneralSettingsView: View {
                 telemetrySection
 
                 usageQuotaSection
+
+                photoSyncSection
+
+                if MoraxOneService.shared.isAvailable {
+                    MoraxOneSettingsSection()
+                }
                 
                 // 5. System Integrations & Health
                 systemHealthSection
@@ -58,6 +65,13 @@ public struct GeneralSettingsView: View {
         .onAppear {
             checkInstalledTools()
             appSettings.syncLaunchAtLoginStatus()
+            diskBufferDraft = String(format: "%.0f", appSettings.diskBufferTargetGB)
+        }
+        .onChange(of: appSettings.diskBufferTargetGB) { _, newValue in
+            let formatted = String(format: "%.0f", newValue)
+            if diskBufferDraft != formatted {
+                diskBufferDraft = formatted
+            }
         }
         .onChange(of: appSettings.miniCockpitEnabled) { _, enabled in
             if enabled {
@@ -74,6 +88,32 @@ public struct GeneralSettingsView: View {
         .onChange(of: appSettings.miniCockpitAllSpaces) { _, enabled in
             MiniCockpitWindowController.shared.applyAllSpaces(enabled)
         }
+    }
+
+    private func commitDiskBufferDraft() {
+        let normalized = diskBufferDraft
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        if let parsed = Double(normalized) {
+            let clamped = AppSettings.clampedDiskBufferTargetGB(parsed)
+            appSettings.diskBufferTargetGB = clamped
+            diskBufferDraft = String(format: "%.0f", clamped)
+        } else {
+            diskBufferDraft = String(format: "%.0f", appSettings.diskBufferTargetGB)
+        }
+    }
+
+    private var photoSyncSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Sync Photos").font(.headline).foregroundStyle(MoraxTheme.textPrimary)
+            Text("Suivi des projets photo du Mac vers un SSD externe puis un NAS. Les dossiers se choisissent dans l'onglet.")
+                .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
+            Toggle("Afficher l'onglet Sync Photos", isOn: $appSettings.photoSyncEnabled)
+        }
+        .padding(16)
+        .background(MoraxTheme.surface)
+        .clipShape(.rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(MoraxTheme.border, lineWidth: 1))
     }
 
     private var usageQuotaSection: some View {
@@ -107,6 +147,7 @@ public struct GeneralSettingsView: View {
                 Text("Suivi du solde de crédits et de l'abonnement via le CLI officiel (`higgsfield account status --json`).")
                     .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
                 Toggle("Activer le suivi des crédits Higgsfield", isOn: $appSettings.higgsfieldMonitoringEnabled)
+                higgsfieldRenewalSetting
             }
 
             Divider().overlay(MoraxTheme.border.opacity(0.8))
@@ -147,6 +188,35 @@ public struct GeneralSettingsView: View {
         .background(MoraxTheme.surface)
         .clipShape(.rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(MoraxTheme.border, lineWidth: 1))
+    }
+
+
+    /// The renewal day is typed in by hand: the Higgsfield CLI does not report it.
+    @ViewBuilder
+    private var higgsfieldRenewalSetting: some View {
+        if let renewalDate = HiggsfieldRenewal.date(fromStoredDay: appSettings.higgsfieldRenewalDay) {
+            HStack(spacing: 8) {
+                DatePicker(
+                    "Renouvellement de l'abonnement",
+                    selection: Binding(
+                        get: { renewalDate },
+                        set: { appSettings.higgsfieldRenewalDay = HiggsfieldRenewal.storedDay(from: $0) }
+                    ),
+                    displayedComponents: .date
+                )
+                Button("Effacer") { appSettings.higgsfieldRenewalDay = "" }
+                    .controlSize(.small)
+            }
+        } else {
+            HStack(spacing: 8) {
+                Text("Renouvellement de l'abonnement : non renseigné")
+                    .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
+                Button("Définir") { appSettings.higgsfieldRenewalDay = HiggsfieldRenewal.storedDay(from: Date()) }
+                    .controlSize(.small)
+            }
+        }
+        Text("Date affichée sur la page Abonnement de higgsfield.ai (le CLI ne la fournit pas).")
+            .font(.caption2).foregroundStyle(MoraxTheme.textMuted)
     }
 
     private var openAICostsSettings: some View {
@@ -441,6 +511,53 @@ public struct GeneralSettingsView: View {
                     Toggle("", isOn: $appSettings.macosWidgetsEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+
+                Divider().overlay(MoraxTheme.border.opacity(0.8))
+
+                // 7. Buffer de sûreté disque (Go)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Buffer de sûreté disque")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(MoraxTheme.textPrimary)
+                        Text("Espace libre cible affiché dans la jauge Buffer du cockpit et la barre des menus (\(Int(AppSettings.minDiskBufferTargetGB)) à \(Int(AppSettings.maxDiskBufferTargetGB)) Go)")
+                            .font(.system(size: 10))
+                            .foregroundStyle(MoraxTheme.textSecondary)
+                    }
+
+                    Spacer()
+
+                    HStack(spacing: 6) {
+                        TextField("Go", text: $diskBufferDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 68)
+                            .onSubmit {
+                                commitDiskBufferDraft()
+                            }
+                        Text("Go")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(MoraxTheme.textSecondary)
+
+                        Stepper(
+                            "",
+                            value: Binding(
+                                get: { appSettings.diskBufferTargetGB },
+                                set: { newValue in
+                                    let clamped = AppSettings.clampedDiskBufferTargetGB(newValue)
+                                    appSettings.diskBufferTargetGB = clamped
+                                    diskBufferDraft = String(format: "%.0f", clamped)
+                                }
+                            ),
+                            in: AppSettings.minDiskBufferTargetGB...AppSettings.maxDiskBufferTargetGB,
+                            step: 10
+                        )
+                        .labelsHidden()
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
@@ -764,6 +881,7 @@ public struct GeneralSettingsView: View {
                     Button(action: {
                         withAnimation(.easeInOut(duration: 0.2)) {
                             appearanceMode = mode
+                            appSettings.appearanceMode = mode
                         }
                     }) {
                         VStack(spacing: 10) {

@@ -203,7 +203,7 @@ public struct SystemSnapshot: Sendable {
         
         self.memory = memory ?? SystemMemoryMetrics(
             timestamp: timestamp,
-            source: status.isLive ? "macmon + Darwin vm_statistics64" : "Darwin vm_statistics64",
+            source: self.isMacmonActive ? "macmon + Darwin vm_statistics64" : "Darwin vm_statistics64",
             totalPhysicalBytes: resolvedTotalRam,
             usedBytes: resolvedUsedRam,
             appMemoryBytes: max(0, resolvedUsedRam - resolvedCompressed),
@@ -326,7 +326,9 @@ public final class SystemMetricsService {
     
     public var currentSnapshot = SystemSnapshot()
     public var isRunning = false
-    public var updateIntervalSeconds: Double = 1.5
+    public var updateIntervalSeconds: Double
+    /// Host hardware: decides between macmon (Apple Silicon) and SMC sensors (Intel).
+    public nonisolated let hardwareProfile: HardwareProfile
     
     private var monitoringTask: Task<Void, Never>?
     private var heartbeatTask: Task<Void, Never>?
@@ -355,6 +357,15 @@ public final class SystemMetricsService {
         return now.timeIntervalSince(lastLineAt) > timeout
     }
     
+    /// The watchdog's "stale" bar: base 3.5 s, or longer when the sampling interval is.
+    public nonisolated static let minimumStaleSnapshotThreshold: TimeInterval = 3.5
+    /// Slack added to the interval so a slightly late sample is not mistaken for a stall.
+    public nonisolated static let staleSnapshotSlack: TimeInterval = 2.0
+
+    var staleSnapshotThreshold: TimeInterval {
+        max(Self.minimumStaleSnapshotThreshold, updateIntervalSeconds + Self.staleSnapshotSlack)
+    }
+
     // Darwin sampling state
     private var previousCpuTicks: NativeCpuTicks?
     
@@ -363,7 +374,9 @@ public final class SystemMetricsService {
     private var lastDiskVolumesScanTime: Date = .distantPast
     private let diskVolumeCacheTTL: TimeInterval = 30.0
     
-    public init() {
+    public init(hardwareProfile: HardwareProfile = .current) {
+        self.hardwareProfile = hardwareProfile
+        self.updateIntervalSeconds = hardwareProfile.telemetryInterval
         // Immediate instant native Darwin sample so the initial snapshot is fully populated
         let initialSnapshot = self.sampleNativeMetrics(
             statusOverride: .fallback(reason: "Darwin initial sample"),
@@ -433,8 +446,8 @@ public final class SystemMetricsService {
                 
                 await MainActor.run {
                     self.restartMacmonIfStalled()
-                    // If the current snapshot is older than 3.5 seconds, macmon is not actively feeding
-                    if abs(self.currentSnapshot.timestamp.timeIntervalSinceNow) > 3.5 {
+                    // If the current snapshot is older than the stale threshold, no source is actively feeding
+                    if abs(self.currentSnapshot.timestamp.timeIntervalSinceNow) > self.staleSnapshotThreshold {
                         let fallback = self.sampleNativeMetrics(
                             statusOverride: .fallback(reason: "Darwin background monitor"),
                             reason: "macmon stream pending"
@@ -453,6 +466,16 @@ public final class SystemMetricsService {
             
             while !Task.isCancelled {
                 guard let self = self else { break }
+                if !self.hardwareProfile.usesMacmon {
+                    // Intel: macmon cannot run here, the native SMC + Darwin sample is the live source.
+                    let snapshot = await self.sampleNativeMetrics(
+                        statusOverride: .live(source: self.hardwareProfile.nativeTelemetrySource)
+                    )
+                    await self.updateSnapshot(snapshot)
+                    let interval = await self.updateIntervalSeconds
+                    try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+                    continue
+                }
                 let macmonPath = ToolRegistry.shared.resolveBinaryPath(name: "macmon")
                 
                 if let path = macmonPath {
@@ -690,6 +713,7 @@ public final class SystemMetricsService {
         let nativeGpu = NativeGpuSampler.sampleGpuUsage() ?? 0.0
         
         let resolvedStatus = statusOverride ?? .fallback(reason: reason)
+        let sensors = hardwareProfile.usesSMCSensors ? SMCSensorReader.shared.read() : .empty
         
         return SystemSnapshot(
             timestamp: Date(),
@@ -707,9 +731,9 @@ public final class SystemMetricsService {
             gpuPower: 0.0,
             anePower: 0.0,
             ramPower: 0.0,
-            cpuTemp: nil,
-            gpuTemp: nil,
-            fanSpeedRPM: nil,
+            cpuTemp: sensors.cpuTemperature,
+            gpuTemp: sensors.gpuTemperature,
+            fanSpeedRPM: sensors.fanSpeedRPM,
             gpuFreqMHz: nil,
             diskVolumes: diskVolumes,
             uptimeSeconds: uptime

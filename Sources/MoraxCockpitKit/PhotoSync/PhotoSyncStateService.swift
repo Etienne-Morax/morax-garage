@@ -34,7 +34,8 @@ public final class PhotoSyncStateService {
     /// A full check lists every file on the NAS (minutes on SMB), so opening the tab
     /// reuses results for six hours; the Vérifier button always forces a fresh pass.
     public static let cacheTimeToLive: TimeInterval = 6 * 3_600
-    private static let configurationKey = "morax_photo_sync_configuration"
+    /// UserDefaults key of the saved roots; its presence means the user set Photo Sync up.
+    nonisolated static let configurationKey = "morax_photo_sync_configuration"
 
     public private(set) var projects: [PhotoProjectStatus] = []
     public private(set) var destinations: [PhotoSyncDestination] = []

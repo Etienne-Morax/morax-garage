@@ -4,6 +4,10 @@ import Foundation
 
 @MainActor
 final class TabMemoryStateServicesTests: XCTestCase {
+    /// How long a scan may take to reach disk. It is written by a utility-priority
+    /// task, which a saturated CI runner can hold back for seconds.
+    private static let persistenceTimeout: TimeInterval = 10
+
     nonisolated(unsafe) private var cacheDirectory: URL!
 
     override func setUp() {
@@ -79,8 +83,11 @@ final class TabMemoryStateServicesTests: XCTestCase {
         let scanDate = first.lastScanDate
         XCTAssertNotNil(scanDate)
 
-        // Persistence is written off the main actor, so give it a moment to land.
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        // Persistence is written off the main actor: wait until a fresh launch can read it.
+        let persisted = await waitUntil(timeout: Self.persistenceTimeout) {
+            AppsStateService(customCacheDirectory: self.cacheDirectory).hasLoadedOnce
+        }
+        XCTAssertTrue(persisted, "The scan must reach disk for the next launch")
 
         let second = AppsStateService(customCacheDirectory: cacheDirectory)
         XCTAssertTrue(second.hasLoadedOnce)

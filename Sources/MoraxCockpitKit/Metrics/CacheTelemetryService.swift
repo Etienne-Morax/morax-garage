@@ -188,6 +188,37 @@ public final class CacheTelemetryService {
             UserDefaults.standard.set(data, forKey: Self.storageKey)
         }
     }
+
+    /// Recomputes and persists the dashboard's cache telemetry snapshot from existing
+    /// Cleanup scanner snapshots, avoiding a duplicate walk of the same cache paths.
+    public func ingestFromCleanupSnapshots(_ snapshots: [String: CachedScanStore<FileItem>.Snapshot]) async {
+        let relevantKeys: [ScannerType] = [.resolve, .photo, .claude, .browsers, .system]
+        guard relevantKeys.contains(where: { snapshots[$0.id] != nil }) else { return }
+
+        let resolveItems = snapshots[ScannerType.resolve.id]?.items ?? []
+        let photoItems = snapshots[ScannerType.photo.id]?.items ?? []
+        let claudeItems = snapshots[ScannerType.claude.id]?.items ?? []
+        let browserItems = snapshots[ScannerType.browsers.id]?.items ?? []
+        let systemItems = snapshots[ScannerType.system.id]?.items ?? []
+
+        let newSnapshot = await Task.detached(priority: .utility) {
+            Self.buildSnapshot(
+                resolveItems: resolveItems,
+                photoItems: photoItems,
+                claudeItems: claudeItems,
+                browserItems: browserItems,
+                systemItems: systemItems
+            )
+        }.value
+
+        self.snapshot = newSnapshot
+        self.lastScannedDate = newSnapshot.timestamp
+        DiagnosticService.shared.ingestCache(newSnapshot)
+
+        if let data = try? JSONEncoder().encode(newSnapshot) {
+            UserDefaults.standard.set(data, forKey: Self.storageKey)
+        }
+    }
     
     /// Starts periodic background telemetry updates.
     /// Uses cached data immediately if fresh (< 24h), and schedules daily automatic refresh.
@@ -239,7 +270,25 @@ public final class CacheTelemetryService {
         let claudeItems = await claudeItemsTask
         let browserItems = await browserItemsTask
         let systemItems = await systemItemsTask
-        
+
+        return buildSnapshot(
+            resolveItems: resolveItems,
+            photoItems: photoItems,
+            claudeItems: claudeItems,
+            browserItems: browserItems,
+            systemItems: systemItems
+        )
+    }
+
+    nonisolated public static func buildSnapshot(
+        resolveItems: [FileItem],
+        photoItems: [FileItem],
+        claudeItems: [FileItem],
+        browserItems: [FileItem],
+        systemItems: [FileItem],
+        timestamp: Date = Date(),
+        extraCloudDirs: [URL]? = nil
+    ) -> CacheSnapshot {
         // 1. Resolve
         let resolveSize = resolveItems.reduce(0) { $0 + $1.sizeBytes }
         let resolveDetails = resolveItems.map {
@@ -273,7 +322,7 @@ public final class CacheTelemetryService {
         let claudeSize = claudeItems.reduce(0) { $0 + $1.sizeBytes }
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
-        let ccDirs = [
+        let ccDirs = extraCloudDirs ?? [
             home.appendingPathComponent("Library/Caches/Adobe/CCX Welcome"),
             home.appendingPathComponent("Library/Caches/Adobe/Creative Cloud Libraries"),
             home.appendingPathComponent("Library/Caches/Adobe/CoreSync")
@@ -392,7 +441,7 @@ public final class CacheTelemetryService {
         ]
         
         return CacheSnapshot(
-            timestamp: Date(),
+            timestamp: timestamp,
             resolveSizeBytes: resolveSize,
             lightroomSizeBytes: lrSize,
             photoshopSizeBytes: psSize,

@@ -5,10 +5,14 @@ import Security
 public struct KeychainSecret: Sendable {
     public let service: String
     public let account: String
+    /// Marks a new item "this device only". Login-keychain items never sync anyway; the
+    /// attribute keeps that guarantee if the item ever lives in the data protection keychain.
+    public let isDeviceOnly: Bool
 
-    public init(service: String, account: String) {
+    public init(service: String, account: String, isDeviceOnly: Bool = false) {
         self.service = service
         self.account = account
+        self.isDeviceOnly = isDeviceOnly
     }
 
     private var baseQuery: [CFString: Any] {
@@ -33,6 +37,9 @@ public struct KeychainSecret: Sendable {
         guard status == errSecItemNotFound else { return status == errSecSuccess }
         var item = baseQuery
         item[kSecValueData] = data
+        if isDeviceOnly {
+            item[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        }
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 

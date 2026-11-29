@@ -78,12 +78,21 @@ private struct QuotaGaugeCard: View {
     let offline: Bool
     let reduceMotion: Bool
 
+    private var displayTitle: String {
+        let p = gauge.provider.lowercased()
+        let l = gauge.label.lowercased()
+        if p == "gemini" || p == "antigravity" || l.contains("antigravity") {
+            return "Gemini"
+        }
+        return gauge.label
+    }
+
     var body: some View {
         let localStale = gauge.isLocallyStale(snapshot: snapshot, at: now)
         VStack(spacing: 6) {
             // 1. Header: Name & Plan Type
             VStack(spacing: 1.5) {
-                Text(gauge.label)
+                Text(displayTitle)
                     .font(.system(size: 11.5, weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
@@ -115,7 +124,7 @@ private struct QuotaGaugeCard: View {
             Spacer(minLength: 2)
 
             // 4. Footer: Observed Date / Stale Warning
-            Text((offline || localStale ? snapshot.localObservedLabel(at: now) : gauge.observedLabel) + (localStale || gauge.stale ? " — relevé périmé" : ""))
+            Text(footerBaseLabel + (localStale || gauge.stale ? " — relevé périmé" : ""))
                 .font(.system(size: 8, design: .monospaced))
                 .foregroundStyle(localStale || gauge.stale ? MoraxTheme.warningAmber : MoraxTheme.textMuted)
                 .multilineTextAlignment(.center)
@@ -139,10 +148,14 @@ private struct QuotaGaugeCard: View {
         .accessibilityLabel(Text(accessibilityDescription))
     }
 
+    private var footerBaseLabel: String {
+        gauge.footerBaseLabel(snapshot: snapshot, offline: offline, at: now)
+    }
+
     private var accessibilityDescription: String {
         let values = gauge.windows
             .map { "\(Int($0.usedPercent.rounded())) % consommés sur la fenêtre \($0.label)" }
-        return "\(gauge.label) : " + values.joined(separator: ", ")
+        return "\(displayTitle) : " + values.joined(separator: ", ")
     }
 }
 

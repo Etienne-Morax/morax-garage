@@ -48,7 +48,7 @@ public enum SafetyGateError: Error, LocalizedError, Equatable {
 
 public struct SafetyGate: Sendable {
     public static let maxItemCap = 10_000
-    public static let maxBatchSizeBytes: Int64 = 20 * 1024 * 1024 * 1024 // 20 GB
+    public static let maxBatchSizeBytes: Int64 = 20 * 1024 * 1024 * 1024 // 20 GiB
     
     public static let systemDenylistPrefixes: [String] = [
         "/System",
@@ -143,19 +143,17 @@ public struct SafetyGate: Sendable {
     }
 
     /// Checks only the batch-wide item and size caps; per-item validation is left to the caller.
+    /// `allowLargeBatch` lifts the size cap only: the item cap always applies.
     public static func validateBatchLimits(urls: [URL], allowLargeBatch: Bool = false) throws {
         guard urls.count <= maxItemCap else {
             throw SafetyGateError.itemCapExceeded(count: urls.count, cap: maxItemCap)
         }
-        
-        if !allowLargeBatch {
-            var totalSize: Int64 = 0
-            for url in urls {
-                totalSize += TrashService.shared.calculateSize(url: url)
-                if totalSize > maxBatchSizeBytes {
-                    throw SafetyGateError.batchSizeCapExceeded(sizeBytes: totalSize, capBytes: maxBatchSizeBytes)
-                }
-            }
+        guard !allowLargeBatch else { return }
+
+        // Measured in full so a refusal reports the real batch size, not a partial sum.
+        let totalSize = urls.reduce(Int64(0)) { $0 + TrashService.shared.calculateSize(url: $1) }
+        if totalSize > maxBatchSizeBytes {
+            throw SafetyGateError.batchSizeCapExceeded(sizeBytes: totalSize, capBytes: maxBatchSizeBytes)
         }
     }
 

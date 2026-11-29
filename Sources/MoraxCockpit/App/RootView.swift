@@ -4,6 +4,7 @@ import MoraxCockpitKit
 public enum GarageNavigationItem: String, CaseIterable, Identifiable {
     case dashboard = "Dashboard"
     case photoSync = "Sync Photos"
+    case spaceAdvisor = "Gain d'espace"
     case storageMap = "Storage Map"
     case cleanup = "Cleanup & Cache"
     case aiModels = "Modèles IA"
@@ -22,6 +23,7 @@ public enum GarageNavigationItem: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: return "gauge.with.needle.fill"
         case .photoSync: return "photo.stack.fill"
+        case .spaceAdvisor: return "wand.and.stars"
         case .storageMap: return "square.grid.3x3.square"
         case .cleanup: return "trash.fill"
         case .aiModels: return "brain"
@@ -42,6 +44,8 @@ public enum GarageNavigationItem: String, CaseIterable, Identifiable {
             return [MoraxTheme.electricCyan, MoraxTheme.neonViolet] // Vibrant Blue-Violet Signature
         case .photoSync:
             return [Color(hex: "#F59E0B"), Color(hex: "#EC4899")]
+        case .spaceAdvisor:
+            return [Color(hex: "#F59E0B"), Color(hex: "#10B981")]
         case .storageMap:
             return [Color(hex: "#38BDF8"), Color(hex: "#6366F1")]
         case .cleanup:
@@ -77,8 +81,11 @@ public struct GarageNavSection: Identifiable {
 public struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedItem: GarageNavigationItem? = .dashboard
+    @State private var loadedTabs: Set<GarageNavigationItem> = [.dashboard]
     @State private var selectedSettingsSubTab: SettingsSubTab = .general
-    @AppStorage("morax_appearance_mode") private var appearanceMode: AppAppearanceMode = .system
+    @AppStorage(AppSettings.appearanceModeKey) private var appearanceMode: AppAppearanceMode = .system
+    /// Off on a Mac where Photo Sync was never set up (AppSettings saves the first value).
+    @AppStorage(AppSettings.photoSyncEnabledKey) private var photoSyncEnabled: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     
     private let navSections: [GarageNavSection] = [
@@ -95,7 +102,7 @@ public struct RootView: View {
         GarageNavSection(
             id: "storage",
             title: "ESPACE & NETTOYAGE",
-            items: [.storageMap, .cleanup, .aiModels]
+            items: [.spaceAdvisor, .storageMap, .cleanup, .aiModels]
         ),
         GarageNavSection(
             id: "apps_system",
@@ -126,7 +133,7 @@ public struct RootView: View {
                                 .fixedSize()
                             
                             Text("GARAGE")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .font(.system(size: 9, weight: .bold, design: .rounded))
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background(
@@ -163,11 +170,12 @@ public struct RootView: View {
                 // Grouped Clean Navigation Sections
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        ForEach(navSections) { section in
+                        ForEach(visibleNavSections) { section in
                             VStack(alignment: .leading, spacing: 4) {
                                 // Section Header
                                 Text(section.title)
-                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .tracking(1.43)
                                     .foregroundStyle(MoraxTheme.textSecondary.opacity(0.75))
                                     .padding(.horizontal, 14)
                                     .padding(.top, 4)
@@ -252,14 +260,39 @@ public struct RootView: View {
                 }
             )
         } detail: {
+            let activeTab = effectiveTab(for: selectedItem)
             NavigationStack {
-                tabView(for: effectiveTab(for: selectedItem))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(CleanMyMacBackground())
+                ZStack {
+                    ForEach(GarageNavigationItem.allCases.filter { loadedTabs.contains($0) }) { tab in
+                        let isActive = (tab == activeTab)
+                        tabView(for: tab)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .opacity(isActive ? 1 : 0)
+                            .zIndex(isActive ? 1 : 0)
+                            .allowsHitTesting(isActive)
+                            .accessibilityHidden(!isActive)
+                    }
+                }
+                .background(CleanMyMacBackground())
+            }
+            .onChange(of: activeTab, initial: true) { _, newTab in
+                loadedTabs.insert(newTab)
+                if newTab == .spaceAdvisor {
+                    SpaceAdvisorStateService.shared.refreshFromSharedState()
+                }
             }
         }
         .background(WindowLiquidGlassConfigurator())
-        .preferredColorScheme(appearanceMode.colorScheme)
+        .fontDesign(.rounded)
+        .tint(MoraxTheme.accentText)
+        .preferredColorSchemeIfSpecified(appearanceMode.colorScheme)
+        .onChange(of: appearanceMode, initial: true) { _, newMode in
+            if AppSettings.shared.appearanceMode != newMode {
+                AppSettings.shared.appearanceMode = newMode
+            } else {
+                AppSettings.shared.applyAppearanceMode()
+            }
+        }
         .navigationTitle("Morax Garage")
         .modifier(HiddenWindowTitle())
         .onReceive(NotificationCenter.default.publisher(for: .moraxNavigateToTab)) { notification in
@@ -269,8 +302,21 @@ public struct RootView: View {
         }
     }
     
+    /// Sidebar sections without the tabs of features this Mac does not use.
+    private var visibleNavSections: [GarageNavSection] {
+        navSections.compactMap { section in
+            let items = section.items.filter(isVisible)
+            guard !items.isEmpty else { return nil }
+            return GarageNavSection(id: section.id, title: section.title, items: items)
+        }
+    }
+
+    private func isVisible(_ item: GarageNavigationItem) -> Bool {
+        item != .photoSync || photoSyncEnabled
+    }
+
     private func effectiveTab(for item: GarageNavigationItem?) -> GarageNavigationItem {
-        guard let item = item else { return .dashboard }
+        guard let item = item, isVisible(item) else { return .dashboard }
         switch item {
         case .permissions, .terminal, .brew, .demo, .settings:
             return .settings
@@ -307,6 +353,8 @@ public struct RootView: View {
             DashboardView()
         case .photoSync:
             PhotoSyncView()
+        case .spaceAdvisor:
+            SpaceAdvisorView()
         case .storageMap:
             StorageMapView()
         case .cleanup:
@@ -327,7 +375,7 @@ public struct RootView: View {
     }
 }
 
-// MARK: - Blue-Rose Navigation Row
+// MARK: - Navigation Row
 private struct CleanMyMacNavRow: View {
     let item: GarageNavigationItem
     let isSelected: Bool
@@ -335,6 +383,8 @@ private struct CleanMyMacNavRow: View {
     var badgeColor: Color = MoraxTheme.warningAmber
     let onSelect: () -> Void
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+    private var isLight: Bool { colorScheme == .light }
     
     private func settingsTitle(_ text: String) -> some View {
         Text(text)
@@ -357,38 +407,23 @@ private struct CleanMyMacNavRow: View {
             HStack(spacing: 8) {
                 // Active Left Indicator Pill with Blue-Rose Neon Glow
                 Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: "#00E5FF"), Color(hex: "#FF2E93")],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .fill(isLight ? AnyShapeStyle(MoraxTheme.accent) : AnyShapeStyle(LinearGradient(colors: [Color(hex: "#00E5FF"), Color(hex: "#FF2E93")], startPoint: .top, endPoint: .bottom)))
                     .frame(width: 3.5, height: 18)
-                    .shadow(color: isSelected ? Color(hex: "#FF2E93").opacity(0.8) : .clear, radius: 4)
                     .opacity(isSelected ? 1 : 0)
-                
-                // Vibrant Squircle Icon Tile
+
                 ZStack {
                     RoundedRectangle(cornerRadius: 8)
                         .fill(
-                            LinearGradient(
-                                colors: item.gradientColors,
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+                            isLight
+                            ? AnyShapeStyle(isSelected ? MoraxTheme.accent : MoraxTheme.surfaceSubtle)
+                            : AnyShapeStyle(LinearGradient(colors: item.gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing))
                         )
                         .frame(width: 28, height: 28)
-                        .shadow(
-                            color: isSelected ? item.gradientColors.first?.opacity(0.5) ?? .clear : .clear,
-                            radius: 4,
-                            x: 0,
-                            y: 2
-                        )
-                    
+
                     Image(systemName: item.iconName)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(isLight ? (isSelected ? MoraxTheme.onAccent : MoraxTheme.inkText) : Color.white)
+                        .accessibilityHidden(true)
                 }
                 
                 // Label
@@ -413,21 +448,17 @@ private struct CleanMyMacNavRow: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12)
                     .fill(
-                        isSelected
-                        ? LinearGradient(
-                            colors: [MoraxTheme.electricCyan.opacity(0.14), MoraxTheme.neonViolet.opacity(0.12)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        : (isHovered ? LinearGradient(colors: [MoraxTheme.surfaceSubtle.opacity(0.6), MoraxTheme.surfaceSubtle.opacity(0.4)], startPoint: .leading, endPoint: .trailing) : LinearGradient(colors: [Color.clear, Color.clear], startPoint: .leading, endPoint: .trailing))
+                        isLight
+                        ? (isSelected ? MoraxTheme.accent.opacity(0.22) : (isHovered ? MoraxTheme.paper.opacity(0.55) : Color.clear))
+                        : (isSelected ? MoraxTheme.electricCyan.opacity(0.14) : (isHovered ? MoraxTheme.surfaceSubtle.opacity(0.5) : Color.clear))
                     )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: 12)
                     .stroke(
-                        isSelected ? MoraxTheme.electricBlue.opacity(0.35) : Color.clear,
+                        isSelected ? (isLight ? MoraxTheme.accent.opacity(0.45) : MoraxTheme.electricBlue.opacity(0.35)) : Color.clear,
                         lineWidth: 1
                     )
             )
@@ -440,7 +471,7 @@ private struct CleanMyMacNavRow: View {
     }
 }
 
-// MARK: - Blue-Violet Settings Row
+// MARK: - Settings Row
 private struct CleanMyMacSettingsRow: View {
     let isSelected: Bool
     var badgeText: String? = nil
@@ -594,11 +625,13 @@ private final class WindowAttachmentView: NSView {
         // Pause the dashboard feeds while this window is minimized, hidden or covered.
         WindowVisibilityTelemetryGate.dashboard.track(window)
         Self.applyLiquidGlass(to: window)
+        AppSettings.shared.syncWindowAppearance(window)
         // SwiftUI finishes configuring a new window after attaching its content, so
         // apply once more on the next turn to win over that initial setup.
         DispatchQueue.main.async { [weak window] in
             guard let window else { return }
             Self.applyLiquidGlass(to: window)
+            AppSettings.shared.syncWindowAppearance(window)
         }
     }
 
@@ -630,6 +663,17 @@ private struct HiddenWindowTitle: ViewModifier {
             content.toolbar(removing: .title)
         } else {
             content
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func preferredColorSchemeIfSpecified(_ scheme: ColorScheme?) -> some View {
+        if let scheme {
+            self.preferredColorScheme(scheme)
+        } else {
+            self
         }
     }
 }

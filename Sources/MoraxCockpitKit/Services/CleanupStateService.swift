@@ -108,11 +108,15 @@ public final class CleanupStateService {
     /// Runs one concrete scanner; injectable so tests never walk the real disk.
     public typealias ScanRunner = @Sendable (ScannerType, @Sendable @escaping (String) -> Void) async -> [FileItem]
 
+    /// Told when a cleanup moved at least one item to the Trash, with when it started and ended.
+    public typealias MaintenanceRecorder = @MainActor (_ startedAt: Date, _ completedAt: Date) -> Void
+
     private let cacheStore: CachedScanStore<FileItem>
     private let fileManager = FileManager.default
     private let trashService: TrashService
     private let stagingService: CleanupStagingService
     private let scanRunner: ScanRunner
+    private let maintenanceRecorder: MaintenanceRecorder
     private var inMemoryItems: [ScannerType: [FileItem]] = [:]
 
     /// Set by `startRecurringCachePurge`: the next finished scan preselects its `.safe` items.
@@ -126,9 +130,14 @@ public final class CleanupStateService {
         customCacheDirectory: URL? = nil,
         trashService: TrashService = .shared,
         stagingService: CleanupStagingService? = nil,
-        scanRunner: ScanRunner? = nil
+        scanRunner: ScanRunner? = nil,
+        maintenanceRecorder: MaintenanceRecorder? = nil
     ) {
         self.trashService = trashService
+        // Morax One ignores the call unless the user linked an account.
+        self.maintenanceRecorder = maintenanceRecorder ?? { startedAt, completedAt in
+            MoraxOneService.shared.recordMaintenance(startedAt: startedAt, completedAt: completedAt)
+        }
         self.stagingService = stagingService ?? .shared
         self.scanRunner = scanRunner ?? { scanner, progress in
             await CleanupStateService.runScanner(scanner, progressHandler: progress)
@@ -357,6 +366,16 @@ public final class CleanupStateService {
     public var hasSelectedDestructiveItems: Bool {
         scannedItems.contains { $0.isSelected && $0.riskTier == .destructive }
     }
+
+    /// True when confirming would be refused as a whole by the batch size cap: the
+    /// selection holds an item that is not `.safe` and weighs more than
+    /// `SafetyGate.maxBatchSizeBytes`. Selections of `.safe` items only are not capped
+    /// (see `executeTrash`). Uses the scanned sizes; the gate stays the final authority.
+    public var selectionExceedsBatchSizeCap: Bool {
+        let selected = scannedItems.filter(\.isSelected)
+        guard selected.contains(where: { $0.riskTier != .safe }) else { return false }
+        return selected.reduce(Int64(0)) { $0 + $1.sizeBytes } > SafetyGate.maxBatchSizeBytes
+    }
     
     public var categories: [CleanupCategory] {
         Array(Set(scannedItems.map { $0.category })).sorted { $0.rawValue < $1.rawValue }
@@ -399,6 +418,7 @@ public final class CleanupStateService {
     }
 
     public func startScan() {
+        lastTrashErrorMessage = nil
         flowState = .scanning(progress: "Initializing scan...")
         isScanning = true
 
@@ -471,6 +491,94 @@ public final class CleanupStateService {
         flowState = .results
         lastScanDate = now
         isScanning = false
+    }
+
+    /// Scans every concrete cleanup scanner and persists both individual scanner snapshots
+    /// and the combined `.all` snapshot so Cleanup and Space Advisor stay synchronized.
+    public func scanAllConcreteScanners(
+        progressHandler: (@Sendable (String) -> Void)? = nil
+    ) async -> [String: CachedScanStore<FileItem>.Snapshot] {
+        let concrete = ScannerType.concreteScanners
+        let runner = self.scanRunner
+        let progressThrottle = ProgressThrottle(minimumInterval: 0.25)
+
+        let (combinedItems, perScannerResults) = await Task.detached(priority: .userInitiated) { () -> ([FileItem], [(ScannerType, [FileItem], Date)]) in
+            var perScanner: [(ScannerType, [FileItem], Date)] = []
+            var allItems: [FileItem] = []
+            var seen = Set<URL>()
+
+            for (index, scanner) in concrete.enumerated() {
+                if Task.isCancelled { break }
+                progressHandler?("[\(index + 1)/\(concrete.count)] \(scanner.rawValue)…")
+                let items = await runner(scanner) { p in
+                    guard progressThrottle.shouldEmit() else { return }
+                    progressHandler?("[\(index + 1)/\(concrete.count)] \(p)")
+                }
+                if Task.isCancelled { break }
+                let now = Date()
+                perScanner.append((scanner, items, now))
+                for item in items {
+                    let stdURL = item.url.standardizedFileURL
+                    if seen.insert(stdURL).inserted {
+                        allItems.append(item)
+                    }
+                }
+            }
+            return (allItems, perScanner)
+        }.value
+
+        guard !Task.isCancelled else { return cachedSnapshots }
+
+        for (scanner, items, date) in perScannerResults {
+            storeSnapshot(items, for: scanner, scanDate: date)
+        }
+        let finishedAt = Date()
+        storeSnapshot(combinedItems, for: .all, scanDate: finishedAt)
+
+        let isTrashingNow: Bool = {
+            if case .trashing = flowState { return true }
+            return false
+        }()
+        if !isScanning && !isTrashingNow {
+            if selectedScanner == .all {
+                scannedItems = combinedItems
+                lastScanDate = finishedAt
+                inMemoryItems[.all] = combinedItems
+            } else if let matched = perScannerResults.first(where: { $0.0 == selectedScanner }) {
+                scannedItems = matched.1
+                lastScanDate = matched.2
+                inMemoryItems[selectedScanner] = matched.1
+            }
+        }
+
+        return cachedSnapshots
+    }
+
+    /// Removes URLs trashed from another tab (e.g. Space Advisor) from all in-memory
+    /// and persisted cleanup snapshots.
+    public func removeTrashedURLs(_ trashedURLs: Set<URL>) {
+        guard !trashedURLs.isEmpty else { return }
+        let standardized = Set(trashedURLs.map(\.standardizedFileURL))
+
+        stagingService.removeItems(urls: standardized)
+        if !stagingService.hasStagedItems {
+            stagingService.clearAll()
+        }
+
+        scannedItems.removeAll { standardized.contains($0.url.standardizedFileURL) }
+        for (scanner, items) in inMemoryItems {
+            inMemoryItems[scanner] = items.filter { !standardized.contains($0.url.standardizedFileURL) }
+        }
+
+        let now = Date()
+        for (key, snapshot) in cachedSnapshots {
+            let filtered = snapshot.items.filter { !standardized.contains($0.url.standardizedFileURL) }
+            if filtered.count != snapshot.items.count {
+                let updated = CachedScanStore<FileItem>.Snapshot(scanDate: now, items: filtered)
+                cachedSnapshots[key] = updated
+                cacheStore.save(items: filtered, scanDate: now, for: key)
+            }
+        }
     }
 
     public func cancelScan() {
@@ -626,7 +734,7 @@ public final class CleanupStateService {
         return abs(currentDate.timeIntervalSince(item.modifiedDate)) < 1
     }
 
-    public func executeTrash(confirmDestructive: Bool = false) {
+    public func executeTrash(confirmDestructive: Bool = false, allowLargeBatch: Bool = false) {
         let selectedItems = scannedItems.filter { $0.isSelected }
         guard !selectedItems.isEmpty else {
             flowState = .results
@@ -652,13 +760,20 @@ public final class CleanupStateService {
         let requests = freshItems.map {
             TrashRequest(url: $0.url, scanRoot: SafetyGate.containmentRoot(for: $0.url))
         }
+        // Regenerable caches come back on their own: the batch size cap only guards
+        // batches that cost a rebuild or lose data. Per-item checks still apply.
+        let isSafeOnly = freshItems.allSatisfy { $0.riskTier == .safe }
         flowState = .trashing(progress: "Preparing batch...", done: 0, total: requests.count)
+        let startedAt = Date()
 
         trashTask?.cancel()
         let trashService = self.trashService
         trashTask = Task.detached(priority: .userInitiated) { [weak self] in
             do {
-                let result = try await trashService.trashBatch(requests: requests) { [weak self] done, total in
+                let result = try await trashService.trashBatch(
+                    requests: requests,
+                    allowLargeBatch: allowLargeBatch || isSafeOnly
+                ) { [weak self] done, total in
                     Task { @MainActor [weak self] in
                         guard let self, case .trashing = self.flowState else { return }
                         self.flowState = .trashing(progress: "Moving items...", done: done, total: total)
@@ -666,7 +781,7 @@ public final class CleanupStateService {
                 }
 
                 guard !Task.isCancelled else { return }
-                await self?.applyTrashResult(result)
+                await self?.applyTrashResult(result, startedAt: startedAt)
             } catch {
                 guard !Task.isCancelled else { return }
                 await self?.failTrash(error)
@@ -676,7 +791,7 @@ public final class CleanupStateService {
 
     /// Removes only the items that actually reached the Trash. Refused or failed items
     /// stay listed (and in the persisted cache) so the user can see and retry them.
-    private func applyTrashResult(_ result: TrashBatchResult) {
+    private func applyTrashResult(_ result: TrashBatchResult, startedAt: Date) {
         guard !Task.isCancelled else { return }
         let trashedSet = Set(result.items.filter(\.isSuccess).map { $0.sourceURL.standardizedFileURL })
 
@@ -702,6 +817,9 @@ public final class CleanupStateService {
         }
 
         flowState = .completed(result: result)
+        if !trashedSet.isEmpty {
+            maintenanceRecorder(startedAt, now)
+        }
     }
 
     /// The batch was refused as a whole (safety caps): nothing moved, so every item stays.
@@ -717,6 +835,10 @@ public final class CleanupStateService {
         flowState = .results
     }
 
+    public func dismissTrashError() {
+        lastTrashErrorMessage = nil
+    }
+
     public func switchToScannerSelection() {
         flowState = .idle
     }
@@ -726,6 +848,7 @@ public final class CleanupStateService {
         isScanning = false
         scannedItems = []
         lastScanDate = nil
+        lastTrashErrorMessage = nil
     }
     
     public func clearCache() {

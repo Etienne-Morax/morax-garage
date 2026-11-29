@@ -78,17 +78,33 @@ public final class AppSettings {
     private let defaults: UserDefaults
     
     // Keys
+    /// Defaults key for the appearance mode (system, light, dark).
+    public static let appearanceModeKey = Keys.appearanceMode
+
     /// Defaults key for the menu bar master switch, exposed so the app scene can bind
     /// to it with `@AppStorage` without observing this object at App scope.
     public static let menuBarEnabledKey = Keys.menuBarEnabled
 
+    /// Defaults key for the configurable disk headroom buffer target (in GB).
+    nonisolated public static let diskBufferTargetGBKey = Keys.diskBufferTargetGB
+    nonisolated public static let defaultDiskBufferTargetGB: Double = 200.0
+    nonisolated public static let minDiskBufferTargetGB: Double = 10.0
+    nonisolated public static let maxDiskBufferTargetGB: Double = 2000.0
+
+    nonisolated public static func clampedDiskBufferTargetGB(_ value: Double) -> Double {
+        guard value.isFinite else { return defaultDiskBufferTargetGB }
+        return min(maxDiskBufferTargetGB, max(minDiskBufferTargetGB, value.rounded()))
+    }
+
     private enum Keys {
+        static let appearanceMode = "morax_appearance_mode"
         static let showDockIcon = "morax_show_dock_icon"
         static let launchAtLogin = "morax_launch_at_login"
         static let updateCheckFrequency = "morax_update_check_frequency"
         static let temperatureUnit = "morax_temperature_unit"
         static let keepMenuBarPosition = "morax_keep_menubar_position"
         static let macosWidgetsEnabled = "morax_macos_widgets_enabled"
+        static let diskBufferTargetGB = "morax_disk_buffer_target_gb"
         
         // Mini Cockpit HUD items
         static let miniCockpitEnabled = "morax_mini_cockpit_enabled"
@@ -113,13 +129,30 @@ public final class AppSettings {
         
         // Higgsfield AI Credits Monitoring
         static let higgsfieldMonitoringEnabled = "morax_higgsfield_monitoring_enabled"
+        static let higgsfieldRenewalDay = "morax_higgsfield_renewal_day"
 
         // Meta Muse Code local activity counter
         static let metamuseMonitoringEnabled = "morax_metamuse_monitoring_enabled"
         static let metamuseProjectID = "morax_metamuse_project_id"
         static let metamuseTeamID = "morax_metamuse_team_id"
+
+        // Photo Sync (Mac → SSD → NAS) sidebar tab
+        static let photoSyncEnabled = "morax_photo_sync_enabled"
     }
+
+    /// UserDefaults keys that views read directly through `@AppStorage`.
+    nonisolated public static let usageQuotasEnabledKey = Keys.usageQuotasEnabled
+    nonisolated public static let higgsfieldMonitoringEnabledKey = Keys.higgsfieldMonitoringEnabled
+    nonisolated public static let metamuseMonitoringEnabledKey = Keys.metamuseMonitoringEnabled
+    nonisolated public static let photoSyncEnabledKey = Keys.photoSyncEnabled
     
+    public var appearanceMode: AppAppearanceMode {
+        didSet {
+            defaults.set(appearanceMode.rawValue, forKey: Keys.appearanceMode)
+            applyAppearanceMode()
+        }
+    }
+
     public var showDockIcon: Bool {
         didSet {
             defaults.set(showDockIcon, forKey: Keys.showDockIcon)
@@ -155,6 +188,17 @@ public final class AppSettings {
     public var macosWidgetsEnabled: Bool {
         didSet {
             defaults.set(macosWidgetsEnabled, forKey: Keys.macosWidgetsEnabled)
+        }
+    }
+
+    public var diskBufferTargetGB: Double {
+        didSet {
+            let clamped = Self.clampedDiskBufferTargetGB(diskBufferTargetGB)
+            if clamped != diskBufferTargetGB {
+                diskBufferTargetGB = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Keys.diskBufferTargetGB)
         }
     }
     
@@ -236,8 +280,19 @@ public final class AppSettings {
         didSet { defaults.set(higgsfieldMonitoringEnabled, forKey: Keys.higgsfieldMonitoringEnabled) }
     }
 
+    /// Day the Higgsfield plan renews, as `yyyy-MM-dd`; empty when not set.
+    /// Entered by hand: the Higgsfield CLI does not report it.
+    public var higgsfieldRenewalDay: String {
+        didSet { defaults.set(higgsfieldRenewalDay, forKey: Keys.higgsfieldRenewalDay) }
+    }
+
     public var metamuseMonitoringEnabled: Bool {
         didSet { defaults.set(metamuseMonitoringEnabled, forKey: Keys.metamuseMonitoringEnabled) }
+    }
+
+    /// Shows the "Sync Photos" tab. Off on a Mac where Photo Sync was never set up.
+    public var photoSyncEnabled: Bool {
+        didSet { defaults.set(photoSyncEnabled, forKey: Keys.photoSyncEnabled) }
     }
 
     public var metamuseProjectID: String {
@@ -258,9 +313,19 @@ public final class AppSettings {
         return URL(string: trimmed)
     }
     
-    public init(defaults: UserDefaults = .standard) {
+    /// - Parameter featureEnvironment: what is set up on this Mac, used only to pick the
+    ///   default of an optional feature the user never toggled. Probed when `nil`.
+    public init(defaults: UserDefaults = .standard, featureEnvironment: OptionalFeatureEnvironment? = nil) {
         self.defaults = defaults
         
+        // Appearance Mode
+        if let appModeRaw = defaults.string(forKey: Keys.appearanceMode),
+           let mode = AppAppearanceMode(rawValue: appModeRaw) {
+            self.appearanceMode = mode
+        } else {
+            self.appearanceMode = .system
+        }
+
         // Defaults registration
         if defaults.object(forKey: Keys.showDockIcon) == nil {
             self.showDockIcon = true
@@ -294,6 +359,12 @@ public final class AppSettings {
             self.macosWidgetsEnabled = true
         } else {
             self.macosWidgetsEnabled = defaults.bool(forKey: Keys.macosWidgetsEnabled)
+        }
+
+        if defaults.object(forKey: Keys.diskBufferTargetGB) == nil {
+            self.diskBufferTargetGB = Self.defaultDiskBufferTargetGB
+        } else {
+            self.diskBufferTargetGB = Self.clampedDiskBufferTargetGB(defaults.double(forKey: Keys.diskBufferTargetGB))
         }
         
         // Mini Cockpit Defaults
@@ -350,25 +421,32 @@ public final class AppSettings {
             self.menuBarShowSwapAlert = defaults.bool(forKey: Keys.menuBarShowSwapAlert)
         }
 
-        self.usageCockpitBaseURL = defaults.string(forKey: Keys.usageCockpitBaseURL)
+        let baseURL = defaults.string(forKey: Keys.usageCockpitBaseURL)
             ?? ProcessInfo.processInfo.environment["MORAX_USAGE_COCKPIT_BASE_URL"]
             ?? ""
-        if defaults.object(forKey: Keys.usageQuotasEnabled) == nil {
-            self.usageQuotasEnabled = true
-        } else {
-            self.usageQuotasEnabled = defaults.bool(forKey: Keys.usageQuotasEnabled)
+        self.usageCockpitBaseURL = baseURL
+        // Optional features start off unless this Mac already uses them. The probe runs
+        // only when one of them was never toggled, and the chosen default is saved so the
+        // views reading the same keys through @AppStorage agree with these values.
+        var probed = featureEnvironment
+        let environment: () -> OptionalFeatureEnvironment = {
+            if let probed { return probed }
+            let detected = OptionalFeatureEnvironment.detect(defaults: defaults, usageCockpitBaseURL: baseURL)
+            probed = detected
+            return detected
         }
-        
-        if defaults.object(forKey: Keys.higgsfieldMonitoringEnabled) == nil {
-            self.higgsfieldMonitoringEnabled = true
-        } else {
-            self.higgsfieldMonitoringEnabled = defaults.bool(forKey: Keys.higgsfieldMonitoringEnabled)
+        self.usageQuotasEnabled = Self.storedOrDefault(Keys.usageQuotasEnabled, in: defaults) {
+            environment().hasUsageCockpitURL
         }
-
-        if defaults.object(forKey: Keys.metamuseMonitoringEnabled) == nil {
-            self.metamuseMonitoringEnabled = true
-        } else {
-            self.metamuseMonitoringEnabled = defaults.bool(forKey: Keys.metamuseMonitoringEnabled)
+        self.higgsfieldMonitoringEnabled = Self.storedOrDefault(Keys.higgsfieldMonitoringEnabled, in: defaults) {
+            environment().hasHiggsfieldCLI
+        }
+        self.higgsfieldRenewalDay = defaults.string(forKey: Keys.higgsfieldRenewalDay) ?? ""
+        self.metamuseMonitoringEnabled = Self.storedOrDefault(Keys.metamuseMonitoringEnabled, in: defaults) {
+            environment().hasMuseCLI
+        }
+        self.photoSyncEnabled = Self.storedOrDefault(Keys.photoSyncEnabled, in: defaults) {
+            environment().hasPhotoSyncConfiguration
         }
 
         self.metamuseProjectID = defaults.string(forKey: Keys.metamuseProjectID)
@@ -377,8 +455,58 @@ public final class AppSettings {
         self.metamuseTeamID = defaults.string(forKey: Keys.metamuseTeamID)
             ?? ProcessInfo.processInfo.environment["MORAX_METAMUSE_TEAM_ID"]
             ?? ""
+
+        // Listen for system theme change (day/night transition in Auto mode or System Settings change)
+        DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.appearanceMode == .system else { return }
+                self.applyAppearanceMode()
+            }
+        }
     }
     
+    public func applyAppearanceMode() {
+        guard let app = NSApp ?? (NSApplication.shared as NSApplication?) else { return }
+        switch appearanceMode {
+        case .system:
+            app.appearance = nil
+            for window in app.windows {
+                window.appearance = nil
+                window.contentView?.needsDisplay = true
+            }
+        case .light:
+            let aqua = NSAppearance(named: .aqua)
+            app.appearance = aqua
+            for window in app.windows {
+                window.appearance = aqua
+                window.contentView?.needsDisplay = true
+            }
+        case .dark:
+            let darkAqua = NSAppearance(named: .darkAqua)
+            app.appearance = darkAqua
+            for window in app.windows {
+                window.appearance = darkAqua
+                window.contentView?.needsDisplay = true
+            }
+        }
+    }
+
+    public func syncWindowAppearance(_ window: NSWindow) {
+        switch appearanceMode {
+        case .system:
+            window.appearance = nil
+        case .light:
+            window.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            window.appearance = NSAppearance(named: .darkAqua)
+        }
+        window.contentView?.needsDisplay = true
+    }
+
     public func applyDockVisibility() {
         guard let app = NSApp ?? (NSApplication.shared as NSApplication?) else { return }
         if showDockIcon {
@@ -420,5 +548,17 @@ public final class AppSettings {
     
     public func formattedTemperature(celsius: Double?) -> String? {
         temperatureUnit.formatTemperature(celsius: celsius)
+    }
+}
+
+extension AppSettings {
+    /// The stored value of `key`, or `defaultValue()` saved as the new stored value.
+    static func storedOrDefault(_ key: String, in defaults: UserDefaults, defaultValue: () -> Bool) -> Bool {
+        if defaults.object(forKey: key) != nil {
+            return defaults.bool(forKey: key)
+        }
+        let value = defaultValue()
+        defaults.set(value, forKey: key)
+        return value
     }
 }

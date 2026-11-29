@@ -267,6 +267,12 @@ public final class StorageMapStateService {
         }
     }
 
+    /// Starts a scan for the given URL (or `targetURL`) and awaits its completion.
+    public func scanAndWait(url: URL? = nil) async {
+        startScan(url: url)
+        await scanTask?.value
+    }
+
     private func finishScan(generation: UInt64, rootNode: StorageNode, report: StorageScanReport) {
         guard scanGeneration == generation else { return }
         self.rootNode = rootNode

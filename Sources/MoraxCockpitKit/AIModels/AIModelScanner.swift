@@ -141,7 +141,8 @@ public struct AIModelScanner: Sendable {
                 totalSizeBytes: size,
                 reclaimableBytes: size,
                 modifiedDate: date,
-                details: "Dépôt du cache Hugging Face."
+                details: "Dépôt du cache Hugging Face.",
+                lastAccessDate: latestAccess(in: directory)
             )
         }
     }
@@ -191,6 +192,22 @@ public struct AIModelScanner: Sendable {
         return Int64(info.st_blocks) * 512
     }
     
+    /// Most recent access date of the files in `url` (blobs are what a load reads).
+    func latestAccess(in url: URL) -> Date? {
+        let keys: [URLResourceKey] = [.contentAccessDateKey, .isRegularFileKey]
+        guard let enumerator = fileManager.enumerator(at: url, includingPropertiesForKeys: keys, options: []) else {
+            return nil
+        }
+        var latest: Date?
+        for case let fileURL as URL in enumerator {
+            guard let values = try? fileURL.resourceValues(forKeys: Set(keys)),
+                  values.isRegularFile == true,
+                  let date = values.contentAccessDate else { continue }
+            if date > (latest ?? .distantPast) { latest = date }
+        }
+        return latest
+    }
+
     private func directorySize(at url: URL) -> Int64 {
         guard let enumerator = fileManager.enumerator(
             at: url,

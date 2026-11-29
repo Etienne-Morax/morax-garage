@@ -53,6 +53,10 @@ Un build ou une suite de tests verte ne vaut pas validation runtime, UI ou distr
 
 - Toute suppression utilisateur doit passer par `TrashService`, après revalidation par
   `SafetyGate`, et produire une entrée `OperationLog`.
+- Seule exception : la purge « Libérer l'espace » (restes de sessions Claude Code, builds
+  ignorés par git des projets inactifs, caches d'outils et d'apps régénérables) supprime
+  définitivement, via `PermanentRemover` (liens symboliques et chemins hors racine refusés,
+  revalidation `SafetyGate`, entrée `OperationLog`), et seulement après confirmation de l'analyse.
 - Les symlinks sont résolus immédiatement avant l'opération ; les chemins hors racine sont
   refusés.
 - Les fichiers déplacés ou modifiés après scan doivent être revalidés ; ajouter un test de

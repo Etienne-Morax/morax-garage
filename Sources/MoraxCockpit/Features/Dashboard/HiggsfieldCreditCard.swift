@@ -6,6 +6,7 @@ import MoraxCockpitKit
 /// avec connexion en 1-clic et configuration directe du numéro / ID de workspace.
 public struct HiggsfieldCreditCard: View {
     @State private var service = HiggsfieldCreditService.shared
+    private var settings = AppSettings.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     
@@ -25,6 +26,7 @@ public struct HiggsfieldCreditCard: View {
     public var body: some View {
         let state = service.state
         let snapshot = service.cachedSnapshot
+        let renewal = HiggsfieldRenewal(storedDay: settings.higgsfieldRenewalDay, now: service.currentDate)
         
         VStack(alignment: .leading, spacing: 12) {
             // Header Row
@@ -127,24 +129,36 @@ public struct HiggsfieldCreditCard: View {
                 creditDialPod(snapshot: snapshot, state: state)
                     .frame(width: 112)
                 
-                // Right: Solde restant
-                VStack(alignment: .leading, spacing: 6) {
-                    if let credits = snapshot?.formattedCredits {
+                // Right: icon rows, the labels live in the tooltips and the accessibility label.
+                VStack(alignment: .leading, spacing: 8) {
+                    metadataRow(
+                        icon: "creditcard",
+                        value: (snapshot?.formattedCredits).map { "\($0) crédits" } ?? "—",
+                        accent: snapshot?.formattedCredits == nil
+                            ? MoraxTheme.textMuted
+                            : (snapshot?.isStale == true ? MoraxTheme.warningAmber : MoraxTheme.textPrimary)
+                    )
+                    .help("Solde restant")
+
+                    if let renewal {
                         metadataRow(
-                            icon: "creditcard",
-                            label: "Solde restant",
-                            value: "\(credits) crédits",
-                            accent: snapshot?.isStale == true ? MoraxTheme.warningAmber : MoraxTheme.textPrimary
+                            icon: "calendar",
+                            value: renewal.dateLabel,
+                            detail: renewal.countdownLabel,
+                            accent: renewalAccent(for: renewal.urgency),
+                            detailAccent: renewal.urgency == .distant ? MoraxTheme.textMuted : MoraxTheme.warningAmber
                         )
-                    } else {
+                        .help("Renouvellement de l'abonnement, à régler dans Réglages › Higgsfield.ai")
+
                         metadataRow(
-                            icon: "creditcard",
-                            label: "Solde restant",
-                            value: "—",
-                            accent: MoraxTheme.textMuted
+                            icon: "arrow.clockwise",
+                            value: renewal.monthlyResetDateLabel,
+                            detail: renewal.monthlyResetCountdownLabel,
+                            accent: MoraxTheme.textPrimary
                         )
+                        .help("Recharge mensuelle des crédits, le même jour du mois que le renouvellement")
                     }
-                    
+
                     // Temporary Action Feedback (e.g. "Connexion lancée !")
                     if let feedback = actionFeedbackMessage {
                         HStack(spacing: 5) {
@@ -176,7 +190,14 @@ public struct HiggsfieldCreditCard: View {
                 .stroke(MoraxTheme.border, lineWidth: 1)
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel(for: state, snapshot: snapshot))
+        .accessibilityLabel(accessibilityLabel(for: state, snapshot: snapshot, renewal: renewal))
+    }
+
+    private func renewalAccent(for urgency: HiggsfieldRenewal.Urgency) -> Color {
+        switch urgency {
+        case .distant: return MoraxTheme.textPrimary
+        case .soon, .past: return MoraxTheme.warningAmber
+        }
     }
     
     // MARK: - Credit Dial Pod
@@ -238,26 +259,34 @@ public struct HiggsfieldCreditCard: View {
     }
     
     // MARK: - Metadata Row Component
-    private func metadataRow(icon: String, label: String, value: String, accent: Color) -> some View {
-        HStack(spacing: 6) {
+    private func metadataRow(
+        icon: String,
+        value: String,
+        detail: String? = nil,
+        accent: Color,
+        detailAccent: Color = MoraxTheme.textMuted
+    ) -> some View {
+        HStack(spacing: 7) {
             Image(systemName: icon)
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(MoraxTheme.textMuted)
-                .frame(width: 14)
-            
-            Text(label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(MoraxTheme.textSecondary)
-                .lineLimit(1)
-
-            Spacer(minLength: 4)
+                .frame(width: 15)
 
             Text(value)
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(accent)
                 .lineLimit(1)
-                .truncationMode(.tail)
                 .minimumScaleFactor(0.8)
+                .layoutPriority(1)
+
+            if let detail {
+                Spacer(minLength: 6)
+                Text(detail)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(detailAccent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
     }
     
@@ -517,9 +546,14 @@ public struct HiggsfieldCreditCard: View {
     }
     
     // MARK: - Accessibility
-    private func accessibilityLabel(for state: HiggsfieldCreditState, snapshot: HiggsfieldCreditSnapshot?) -> String {
+    private func accessibilityLabel(
+        for state: HiggsfieldCreditState,
+        snapshot: HiggsfieldCreditSnapshot?,
+        renewal: HiggsfieldRenewal?
+    ) -> String {
+        let renewalSuffix = renewal.map { ", \($0.accessibilityLabel)" } ?? ""
         if let snapshot = snapshot, snapshot.credits != nil {
-            return "Higgsfield AI : \(snapshot.formattedCredits) crédits restants\(snapshot.plan.map { ", Plan \($0)" } ?? "")\(snapshot.isStale ? ", relevé périmé" : "")"
+            return "Higgsfield AI : \(snapshot.formattedCredits) crédits restants\(snapshot.plan.map { ", Plan \($0)" } ?? "")\(snapshot.isStale ? ", relevé périmé" : "")\(renewalSuffix)"
         }
         switch state {
         case .unauthenticated:

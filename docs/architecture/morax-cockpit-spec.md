@@ -16,6 +16,10 @@
 
 If a requirement elsewhere in this document appears to conflict with one of these three rules, the rule wins. Stop and flag the conflict rather than resolving it yourself.
 
+**Owner-approved exception to rule 1 (2026-11-08).** The « Libérer l'espace » purge deletes for good, without the Trash, the Claude Code session leftovers that rebuild on their own, and nothing else: git-ignored dependency and build folders from a closed list of names inside Claude-made worktrees that no process works in, the content of shut-down iOS simulators through `xcrun simctl erase` and `simctl delete unavailable`, superseded Claude Code CLI versions (the launcher's, the newest and any a process still runs are kept), and Xcode DerivedData untouched for an hour. It only runs after an analysis the user confirms, and it checks every target again right before deleting it. Every removal goes through `PermanentRemover`, which refuses symbolic links and anything outside its root, revalidates with `SafetyGate` and logs to `OperationLog`. Everything else in the app still follows rule 1; do not widen this exception without the owner.
+
+**Owner-approved widening (2026-11-10).** After a manual cleanup of a full disk, the owner asked the same purge to cover what that cleanup removed. It now also deletes, under the same rules: the same git-ignored build folders (plus `venv` and `.pnpm-store`) in git work trees found under the usual project folders, when no process works in them (those active in the last 24 hours are opt-in); Xcode device symbols (`* DeviceSupport` entries) untouched for 24 hours; package-manager download caches (npm `_cacache`, uv, pip, Yarn, Go, CocoaPods, Homebrew, SwiftPM) and superseded Playwright browser builds; a closed list of app caches (Aftershoot, Antigravity, CapCut's embedded browser, Camera Raw, Google Updater downloads); and, opt-in, Lightroom Classic standard previews next to their catalog and Capture One session `CaptureOne/Cache` folders. A cache is only offered while its app is closed, no running program lives inside it and nothing was written to it for an hour (24 hours for device symbols), and these three checks run again right before deletion. Build folders holding an `.xcarchive` or `.ipa` are left alone. Never part of the purge: the pnpm store and `~/.npm/_npx` (tools and MCP servers run from them), Hugging Face and Ollama models, Lightroom smart previews and catalogs, Capture One adjustments, originals.
+
 ---
 
 ## 1. Problem statement
@@ -89,7 +93,7 @@ The app depends on these being installed by the user. It must degrade gracefully
 
 ### Deletion
 
-- All removals via `FileManager.trashItem`. Rule 1.
+- All removals via `FileManager.trashItem`. Rule 1. Sole exception: the owner-approved purge of Claude Code leftovers described in section 0.
 - Every scan is dry-run by default. The user must explicitly select items and confirm before anything moves.
 - A hardcoded protected-path denylist, checked before every operation:
   - `/System`, `/usr`, `/bin`, `/sbin`, `/private/var/db`, `/Library/Apple`
@@ -402,7 +406,7 @@ The agent must not resolve these unilaterally. Ask before proceeding past Phase 
 
 Listed because each is a plausible mistake that would be a serious regression.
 
-- Adding a "permanent delete" or "secure shred" option because it seems more thorough. It is not. Rule 1.
+- Adding a "permanent delete" or "secure shred" option because it seems more thorough. It is not. Rule 1. The owner-approved purge of Claude Code leftovers (section 0) is the only exception: do not extend it to other data.
 - Adding a privileged helper to unlock system cache cleaning. Rule 2. The features it unlocks are not worth it and the owner has explicitly rejected this design.
 - Parsing `mo` output to build a native cleanup UI. Fragile against every upstream release and a licence grey area. Use the terminal pane.
 - Bundling `mo` or `macmon` inside the `.app` for user convenience. Licensing and security violation. Rule 3.

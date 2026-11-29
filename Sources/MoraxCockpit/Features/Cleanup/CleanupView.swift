@@ -202,7 +202,7 @@ public struct CleanupView: View {
                     .font(.title2.weight(.bold))
                     .foregroundStyle(MoraxTheme.textPrimary)
                 
-                Text("Successfully reclaimed \(ByteCountFormatter.string(fromByteCount: result.totalReclaimedBytes, countStyle: .file))")
+                Text("Moved \(ByteCountFormatter.string(fromByteCount: result.totalReclaimedBytes, countStyle: .file)) to the Trash")
                     .font(.headline)
                     .foregroundStyle(MoraxTheme.textSecondary)
 
@@ -221,13 +221,10 @@ public struct CleanupView: View {
                         .fontWeight(.bold)
                 }
                 if result.skippedCount > 0 {
-                    HStack {
-                        Text("Skipped / errors:")
-                        Spacer()
-                        Text("\(result.skippedCount)")
-                            .foregroundStyle(MoraxTheme.oxbloodRed)
-                            .fontWeight(.bold)
-                    }
+                    // Vanished items are not errors: they were removed since the scan.
+                    skippedRow("Already gone since the scan:", count: result.missingCount, color: MoraxTheme.textSecondary)
+                    skippedRow("Blocked by SafetyGate:", count: result.blockedCount, color: MoraxTheme.warningAmber)
+                    skippedRow("Failed:", count: result.failedCount, color: MoraxTheme.oxbloodRed)
                     // Failed items were not trashed and remain in the results list.
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(result.errors.prefix(Self.maxListedTrashErrors).enumerated()), id: \.offset) { _, message in
@@ -282,5 +279,18 @@ public struct CleanupView: View {
             Spacer()
         }
         .padding(24)
+    }
+
+    @ViewBuilder
+    private func skippedRow(_ label: String, count: Int, color: Color) -> some View {
+        if count > 0 {
+            HStack {
+                Text(label)
+                Spacer()
+                Text("\(count)")
+                    .foregroundStyle(color)
+                    .fontWeight(.bold)
+            }
+        }
     }
 }

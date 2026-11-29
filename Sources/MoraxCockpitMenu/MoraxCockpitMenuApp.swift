@@ -24,6 +24,7 @@ struct MoraxCockpitMenuApp: App {
 @MainActor
 final class MenuAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppSettings.shared.applyAppearanceMode()
         if AppSettings.shared.miniCockpitEnabled {
             MiniCockpitWindowController.shared.showMiniCockpit(onOpenMainWindow: {
                 openMainAppStandalone()

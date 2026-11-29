@@ -44,6 +44,11 @@ private func makeGracefulCoordinator(
     return (TelemetryCoordinator(controls: spies, stopGracePeriod: stopGracePeriod), spies)
 }
 
+/// How long a stop may take to land once its grace period runs out. A saturated CI
+/// runner can hold a 0.1 s timer back for seconds, so tests wait for the stop
+/// instead of sleeping a fixed amount.
+private let graceStopTimeout: TimeInterval = 10
+
 @Suite("TelemetryCoordinator")
 @MainActor
 struct TelemetryCoordinatorTests {
@@ -167,7 +172,7 @@ struct TelemetryCoordinatorGracePeriodTests {
     }
 
     @Test("A feed keeps running until the grace period elapses")
-    func feedStopsOnceGracePeriodElapses() async throws {
+    func feedStopsOnceGracePeriodElapses() async {
         let (coordinator, spies) = makeGracefulCoordinator(stopGracePeriod: 0.1)
 
         coordinator.acquire("dashboard", feeds: [.system])
@@ -177,9 +182,7 @@ struct TelemetryCoordinatorGracePeriodTests {
         #expect(coordinator.feedsPendingStop == [.system])
         #expect(spies[.system]?.stopCount == 0)
 
-        try await Task.sleep(nanoseconds: 400_000_000)
-
-        #expect(coordinator.runningFeeds.isEmpty)
+        #expect(await waitUntil(timeout: graceStopTimeout) { coordinator.runningFeeds.isEmpty })
         #expect(coordinator.feedsPendingStop.isEmpty)
         #expect(spies[.system]?.stopCount == 1)
     }
@@ -244,7 +247,7 @@ struct TelemetryCoordinatorLifecycleScenariosSuite {
     }
 
     @Test("MenuBarExtra popover open and close stops cleanly when Dashboard is inactive")
-    func menuBarPopoverAloneStopsCleanlyAfterGracePeriod() async throws {
+    func menuBarPopoverAloneStopsCleanlyAfterGracePeriod() async {
         let (coordinator, spies) = makeGracefulCoordinator(stopGracePeriod: 0.1)
 
         // Dashboard is closed / inactive
@@ -258,11 +261,8 @@ struct TelemetryCoordinatorLifecycleScenariosSuite {
         #expect(coordinator.feedsPendingStop == [.system, .network, .process])
         #expect(spies[.system]?.stopCount == 0) // still in grace period
 
-        // 3. Wait past grace period
-        try await Task.sleep(nanoseconds: 300_000_000)
-
-        // Feeds must be stopped cleanly
-        #expect(coordinator.runningFeeds.isEmpty)
+        // 3. Once the grace period runs out, feeds must be stopped cleanly
+        #expect(await waitUntil(timeout: graceStopTimeout) { coordinator.runningFeeds.isEmpty })
         #expect(coordinator.feedsPendingStop.isEmpty)
         #expect(spies[.system]?.stopCount == 1)
         #expect(spies[.network]?.stopCount == 1)
@@ -270,7 +270,7 @@ struct TelemetryCoordinatorLifecycleScenariosSuite {
     }
 
     @Test("Tab switch away from Dashboard stops feeds after grace period, and tab switch back restarts feeds")
-    func tabSwitchWorkflow() async throws {
+    func tabSwitchWorkflow() async {
         let (coordinator, spies) = makeGracefulCoordinator(stopGracePeriod: 0.1)
 
         // 1. Dashboard active
@@ -281,9 +281,8 @@ struct TelemetryCoordinatorLifecycleScenariosSuite {
         coordinator.release(TelemetryConsumer.dashboard)
         #expect(coordinator.feedsPendingStop == [.system, .network, .process])
 
-        // Wait past grace period
-        try await Task.sleep(nanoseconds: 300_000_000)
-        #expect(coordinator.runningFeeds.isEmpty)
+        // Once the grace period runs out, the feeds stop
+        #expect(await waitUntil(timeout: graceStopTimeout) { coordinator.runningFeeds.isEmpty })
         #expect(spies[.system]?.stopCount == 1)
 
         // 3. User switches back to Dashboard
@@ -304,8 +303,10 @@ struct TelemetryCoordinatorLifecycleScenariosSuite {
         coordinator.release(TelemetryConsumer.dashboard)
         #expect(coordinator.feedsPendingStop == [.system, .network, .process])
 
-        // Small sleep well within grace period
-        try await Task.sleep(nanoseconds: 50_000_000)
+        // Let the pending stop start its countdown, then re-appear before it can fire.
+        // A yield rather than a short sleep: a loaded runner could stretch a sleep past
+        // the 0.2 s grace period and stop the feeds for real.
+        await Task.yield()
 
         // Re-appear
         coordinator.acquire(TelemetryConsumer.dashboard, feeds: [.system, .network, .process])

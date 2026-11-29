@@ -55,7 +55,8 @@ struct MoraxCockpitApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Apply user Dock icon visibility preference (regular or accessory)
+        // Apply appearance mode and Dock visibility
+        AppSettings.shared.applyAppearanceMode()
         AppSettings.shared.applyDockVisibility()
         AppSettings.shared.syncLaunchAtLoginStatus()
         NSApp.activate(ignoringOtherApps: true)
@@ -72,9 +73,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The cache telemetry owns a daily scan, so it belongs to the application
         // lifetime rather than to whichever view happens to be on screen.
         CacheTelemetryService.shared.startMonitoring()
+        // Hotspot growth every 6 h and the low free space alert (Libérer l'espace v2, lot 4).
+        SpaceWatchMonitor.startForApp {
+            NotificationCenter.default.post(name: .moraxNavigateToTab, object: GarageNavigationItem.dashboard)
+        }
         
         // Automated update check if enabled in settings
         UpdateService.shared.checkOnLaunchIfNeeded(frequency: AppSettings.shared.updateCheckFrequency)
+
+        // Optional Morax One link: restores the session and sends waiting maintenance
+        // facts. Returns at once when no Morax One client id is configured.
+        Task { await MoraxOneService.shared.start() }
         
         // Restore Mini Cockpit HUD if previously enabled
         if AppSettings.shared.miniCockpitEnabled {
@@ -84,6 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     
+    /// `moraxgarage://` is registered for the Morax One OAuth redirect, which the
+    /// authentication session receives by itself. A redirect delivered any other way is
+    /// ignored instead of opening a window.
+    func application(_ application: NSApplication, open urls: [URL]) {}
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         // Keep running in menu bar even if main window is closed
         return false
@@ -114,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MiniCockpitWindowController.shared.hideMiniCockpit()
         TelemetryCoordinator.shared.releaseAll()
         CacheTelemetryService.shared.stopMonitoring()
+        SpaceWatchMonitor.shared.stop()
         ProcessRunner.shared.terminateAll()
         TelemetryHistoryStore.flushPendingWrites()
     }

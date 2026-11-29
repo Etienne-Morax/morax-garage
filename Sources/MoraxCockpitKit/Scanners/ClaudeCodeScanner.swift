@@ -48,8 +48,14 @@ public struct DefaultClaudeProcessChecker: ClaudeProcessChecking {
 public struct ClaudeCodeScanner: Sendable {
     private let trashService = TrashService.shared
     private let processChecker: any ClaudeProcessChecking
+    /// What trashing a worktree would lose; `nil` asks git (`GitWorktreeWorkInspector`).
+    private let worktreeState: (@Sendable (URL) -> WorktreeWorkState)?
     
-    public init(processChecker: any ClaudeProcessChecking = DefaultClaudeProcessChecker()) {
+    public init(
+        processChecker: any ClaudeProcessChecking = DefaultClaudeProcessChecker(),
+        worktreeState: (@Sendable (URL) -> WorktreeWorkState)? = nil
+    ) {
+        self.worktreeState = worktreeState
         self.processChecker = processChecker
     }
     
@@ -63,6 +69,8 @@ public struct ClaudeCodeScanner: Sendable {
         var items: [FileItem] = []
         let fileManager = FileManager.default
         let sevenDaysAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        // Process working directories are read once for the whole scan.
+        let inspectWorktree = worktreeState ?? GitWorktreeWorkInspector().state(of:)
         
         // 1. Scan Local Project Artifacts (.claude/worktrees, *.preadopt-*, *.pre-move-*)
         for root in projectRoots {
@@ -70,7 +78,12 @@ public struct ClaudeCodeScanner: Sendable {
             guard fileManager.fileExists(atPath: root.path) else { continue }
             
             progressHandler?("Scanning project root \(root.lastPathComponent) for Claude artifacts...")
-            let projectItems = scanProjectRootForClaudeArtifacts(root: root, cutoffDate: sevenDaysAgo, progress: progressHandler)
+            let projectItems = scanProjectRootForClaudeArtifacts(
+                root: root,
+                cutoffDate: sevenDaysAgo,
+                inspectWorktree: inspectWorktree,
+                progress: progressHandler
+            )
             items.append(contentsOf: projectItems)
         }
         
@@ -90,6 +103,7 @@ public struct ClaudeCodeScanner: Sendable {
     private func scanProjectRootForClaudeArtifacts(
         root: URL,
         cutoffDate: Date,
+        inspectWorktree: (URL) -> WorktreeWorkState,
         progress: (@Sendable (String) -> Void)?
     ) -> [FileItem] {
         let fileManager = FileManager.default
@@ -141,7 +155,8 @@ public struct ClaudeCodeScanner: Sendable {
                         let worktreeItems = scanWorktreesDirectory(
                             worktreesURL: worktreesDir,
                             projectName: name,
-                            cutoffDate: cutoffDate
+                            cutoffDate: cutoffDate,
+                            inspectWorktree: inspectWorktree
                         )
                         results.append(contentsOf: worktreeItems)
                     }
@@ -177,7 +192,8 @@ public struct ClaudeCodeScanner: Sendable {
     private func scanWorktreesDirectory(
         worktreesURL: URL,
         projectName: String,
-        cutoffDate: Date
+        cutoffDate: Date,
+        inspectWorktree: (URL) -> WorktreeWorkState
     ) -> [FileItem] {
         let fileManager = FileManager.default
         var results: [FileItem] = []
@@ -198,10 +214,9 @@ public struct ClaudeCodeScanner: Sendable {
             let isRecent = modDate > cutoffDate
             let isModifiedWithin24h = modDate > twentyFourHoursAgo
             
-            let tier: RiskTier = isModifiedWithin24h ? .blocked : .destructive
-            let reason: String = isModifiedWithin24h
-                ? "Active Claude Code worktree modified within 24 hours."
-                : "Claude subagent git worktree with unmerged branch state."
+            let (tier, reason) = isModifiedWithin24h
+                ? (RiskTier.blocked, "Active Claude Code worktree modified within 24 hours.")
+                : Self.risk(of: inspectWorktree(worktreeURL))
             
             if size > 0 {
                 results.append(FileItem(
@@ -214,7 +229,7 @@ public struct ClaudeCodeScanner: Sendable {
                     riskReason: reason,
                     isRecent: isRecent,
                     isSelected: false,
-                    details: isModifiedWithin24h ? "Active Claude worktree (<24h) — blocked" : (isRecent ? "Recent Claude subagent worktree" : "Orphaned Claude subagent worktree")
+                    details: tier == .blocked ? reason : (isRecent ? "Recent Claude subagent worktree" : "Orphaned Claude subagent worktree")
                 ))
             }
         }
@@ -222,6 +237,22 @@ public struct ClaudeCodeScanner: Sendable {
         return results
     }
     
+    /// Risk of trashing a worktree, from what git says it holds.
+    static func risk(of state: WorktreeWorkState) -> (RiskTier, String) {
+        switch state {
+        case .inUse:
+            return (.blocked, "A running process works in this worktree (live session or build).")
+        case .uncommittedChanges:
+            return (.blocked, "Uncommitted or untracked changes: trashing the folder would lose them.")
+        case .unpushedCommits(let count):
+            return (.destructive, "\(count) commit(s) on no remote: they stay in the repository, but are not backed up.")
+        case .saved:
+            return (.destructive, "Claude worktree whose work is committed and pushed.")
+        case .unreadable:
+            return (.destructive, "git cannot read this worktree: its content is unverified.")
+        }
+    }
+
     // MARK: - Global ~/.claude Scanner
     
     private func scanGlobalClaudeDirectory(
@@ -248,7 +279,9 @@ public struct ClaudeCodeScanner: Sendable {
             let isRecent = modDate > cutoffDate
             
             if size > 0 {
-                results.append(FileItem(
+                // Plugin MCP servers and hooks execute from here: while one runs, the
+                // cache is in use and trashing it breaks the live session.
+                let item = FileItem(
                     url: pluginCacheDir,
                     name: "~/.claude/plugins/cache",
                     sizeBytes: size,
@@ -259,7 +292,8 @@ public struct ClaudeCodeScanner: Sendable {
                     isRecent: isRecent,
                     isSelected: false,
                     details: "Downloaded Claude plugin tarballs and package cache"
-                ))
+                )
+                results.append(DevArtefactScanner.guarding(item, project: pluginCacheDir, usage: ProcessPathUsage.current()))
             }
         }
         

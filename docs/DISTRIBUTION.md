@@ -87,6 +87,7 @@ Aucun secret, certificat ou identifiant privé n'est commité dans le dépôt (`
 | `MORAX_WRANGLER` | *(Optionnel)* Commande wrangler de `upload_release.sh`, `npx --yes wrangler@4.151.1` par défaut. |
 | `MORAX_REF` / `MORAX_SRC_DIR` / `MORAX_REPO_URL` / `MORAX_RUN_TESTS` | *(Optionnel)* Réglages de `install-from-source.sh`. |
 | `ALLOW_UNNOTARIZED` | *(Optionnel)* Vaut `1` pour autoriser une génération locale ad-hoc non notarisée. |
+| `MORAX_ONE_CLIENT_ID` | *(Optionnel)* Client ID OAuth public du client `garage` de Morax One, écrit dans l'`Info.plist` (`MoraxOneClientID`). Vide par défaut : la liaison Morax One reste invisible (§12). |
 
 ---
 
@@ -136,10 +137,11 @@ L'étape 6 du pipeline exécute une vérification stricte et indépendante sur l
 
 ## 7. Mises à jour & Sparkle
 
-Morax Garage n'embarque **aucun mécanisme de mise à jour Sparkle** en v1.
-- Aucun composant ou framework Sparkle n'est lié.
-- Aucun flux ou URL `SUFeedURL` n'existe dans l'application.
-- Les téléchargements et mises à jour sont gérés de manière autoritaire par le hub Morax One.
+Morax Garage n'embarque **pas Sparkle** en v1 et n'installe aucune mise à jour seul.
+- Aucun composant ou framework Sparkle n'est lié, aucune URL `SUFeedURL` n'existe.
+- `UpdateService` (`Sources/MoraxCockpitKit/Services/UpdateService.swift`) **vérifie** la dernière release publique : `GET https://api.github.com/repos/Etienne-Morax/morax-garage/releases/latest`, compare `tag_name` à `CFBundleShortVersionString` et, si une version plus récente existe, le signale avec un lien vers la page de la release. Fréquence réglable dans les Réglages (`UpdateCheckFrequency`). Le téléchargement et l'installation restent manuels.
+- Le canal Morax One reste géré par le hub Morax One.
+- Conséquence pour une release publique : le tag GitHub doit porter le numéro de version du bundle, avec ou sans `v` (`v1.0.4` ↔ `1.0.4`), sinon la comparaison est fausse.
 
 ---
 
@@ -193,3 +195,13 @@ Le script clone (ou met à jour) `~/Library/Caches/morax-garage-src`, puis lance
    ```
    Le script refuse un DMG dont le sha256 diffère de `release.json`, le place sous `morax-downloads/garage/<fichier>`, puis le relit depuis R2 et compare son sha256.
 3. Ingérer le manifeste dans le dépôt Morax One, puis ouvrir une pull request : `pnpm release:ingest garage <chemin>/dist/release/release.json`. Le manifeste ne contient aucune URL : le Worker `morax-downloads` signe l'URL de téléchargement.
+
+## 12. Liaison Morax One (signaux de jeu)
+
+Garage peut relier le compte Morax One de son utilisateur pour que chaque nettoyage terminé compte comme un entretien du Mac dans Morax The Game (`mac.maintained`, vers `POST https://morax.one/api/signals/self`). La liaison n'existe que si un Client ID OAuth est configuré ; sans lui, rien ne s'affiche, rien n'est écrit sur disque et aucun appel réseau n'a lieu. Aucun jeton ni Client ID n'est commité.
+
+- **Build distribué par Morax One** : `MORAX_ONE_CLIENT_ID=<client id public> scripts/package_release.sh`. Le schéma `moraxgarage://` n'est inscrit dans `CFBundleURLTypes` que pour ces builds. Le Client ID vient du client OAuth public créé dans Supabase (Authentication → OAuth Apps, type Public, redirection `moraxgarage://oauth/callback`) et inscrit sous le slug `garage` dans `public.oauth_client_apps`.
+- **GitHub Releases et installation depuis les sources** : ne pas définir la variable. Le dépôt public et ses builds n'ont pas de liaison visible.
+- **Build local** : `defaults write com.morax.garage moraxOneClientID <client id public>`, puis relancer Garage (la valeur des réglages prime sur celle de l'`Info.plist`).
+
+Fonctionnement : OAuth 2.1 code d'autorisation + PKCE S256 via `ASWebAuthenticationSession` (session navigateur partagée), émetteur `https://jxlxkoylujctiipekflz.supabase.co/auth/v1`, portées `openid email`. Les jetons restent au trousseau de session de ce Mac et sont renouvelés avant expiration ; un renouvellement refusé (400/401) déconnecte sans bruit, tout autre échec attend et réessaie. Les appels ne suivent aucune redirection. Les signaux attendent dans `~/Library/Application Support/MoraxGarage/morax-one-outbox.json` (500 au plus) et partent par lots de 50 : 200 les retire (doublons compris), 400 les écarte, 401 renouvelle la session une fois puis renvoie, 403/422 les garde sans insister, réseau/5xx réessaie avec un délai croissant (1 min à 1 h). « Déconnecter » efface la session et la file sur ce Mac (sans révocation côté serveur). La file ne garde que des faits `garage`/`mac.maintained` valides au chargement.

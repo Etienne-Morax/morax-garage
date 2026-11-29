@@ -2,8 +2,18 @@ import Foundation
 
 public struct DevArtefactScanner: Sendable {
     private let trashService = TrashService.shared
-    
-    public init() {}
+    /// Processes' paths, read once per scan when `nil`.
+    private let processUsage: ProcessPathUsage?
+
+    /// Shown on build output a running process is using: offered again once it stops.
+    static let inUseReason = "En cours d'utilisation par un processus (serveur de dev, build, session) — laissé en place."
+    /// Shown on every item when the process list could not be read.
+    static let unknownUsageReason = "Impossible de lire les processus en cours — laissé en place par précaution."
+
+    /// - Parameter processUsage: paths running processes use; `nil` reads this Mac's at scan time.
+    public init(processUsage: ProcessPathUsage? = nil) {
+        self.processUsage = processUsage
+    }
     
     /// Default project directories to scan
     public static var defaultProjectRoots: [URL] {
@@ -29,6 +39,7 @@ public struct DevArtefactScanner: Sendable {
         let fileManager = FileManager.default
         let home = customHomeDirectory ?? fileManager.homeDirectoryForCurrentUser
         let sevenDaysAgo = Calendar.current.date(byAdding: .day, value: -7, to: Date()) ?? Date()
+        let usage = processUsage ?? ProcessPathUsage.current()
         
         // 1. Scan user project directories
         for root in projectRoots {
@@ -36,7 +47,7 @@ public struct DevArtefactScanner: Sendable {
             guard fileManager.fileExists(atPath: root.path) else { continue }
             
             progressHandler?("Scanning project root \(root.lastPathComponent)...")
-            let projectItems = scanProjectRoot(root: root, cutoffDate: sevenDaysAgo, progress: progressHandler)
+            let projectItems = scanProjectRoot(root: root, cutoffDate: sevenDaysAgo, usage: usage, progress: progressHandler)
             items.append(contentsOf: projectItems)
         }
         
@@ -46,7 +57,9 @@ public struct DevArtefactScanner: Sendable {
             
             if fileManager.fileExists(atPath: derivedDataURL.path) {
                 progressHandler?("Scanning Xcode DerivedData...")
+                // A DerivedData entry or a global cache stands alone: its own folder is its scope.
                 let ddItems = scanXcodeDerivedData(at: derivedDataURL, cutoffDate: sevenDaysAgo)
+                    .map { Self.guarding($0, project: $0.url, usage: usage) }
                 items.append(contentsOf: ddItems)
             }
         }
@@ -55,12 +68,39 @@ public struct DevArtefactScanner: Sendable {
         if includeGlobalCaches {
             progressHandler?("Scanning global developer caches (uv, npm, browser binaries)...")
             let globalCacheItems = scanGlobalDevCaches(home: home, cutoffDate: sevenDaysAgo)
+                .map { Self.guarding($0, project: $0.url, usage: usage) }
             items.append(contentsOf: globalCacheItems)
         }
         
         return items
     }
-    
+
+    /// Build output a process is using becomes `.blocked`: never selectable, never trashed.
+    /// `project` is the folder holding it.
+    static func guarding(_ item: FileItem, project: URL, usage: ProcessPathUsage?) -> FileItem {
+        guard item.riskTier != .blocked else { return item }
+        let reason: String
+        if let usage {
+            guard usage.isInUse(artefact: item.url, project: project) else { return item }
+            reason = inUseReason
+        } else {
+            reason = unknownUsageReason
+        }
+        return FileItem(
+            id: item.id,
+            url: item.url,
+            name: item.name,
+            sizeBytes: item.sizeBytes,
+            modifiedDate: item.modifiedDate,
+            category: item.category,
+            riskTier: .blocked,
+            riskReason: reason,
+            isRecent: item.isRecent,
+            isSelected: false,
+            details: item.details
+        )
+    }
+
     /// Folder names that only mean "build output" when the parent really is a project.
     ///
     /// `dist`, `build` and `target` are ordinary English words: a photographer's
@@ -81,6 +121,7 @@ public struct DevArtefactScanner: Sendable {
     private func scanProjectRoot(
         root: URL,
         cutoffDate: Date,
+        usage: ProcessPathUsage?,
         progress: (@Sendable (String) -> Void)?
     ) -> [FileItem] {
         let fileManager = FileManager.default
@@ -171,7 +212,7 @@ public struct DevArtefactScanner: Sendable {
                 
                 if size > 0 {
                     let projectName = parentURL.lastPathComponent
-                    results.append(FileItem(
+                    results.append(Self.guarding(FileItem(
                         url: url,
                         name: "\(projectName)/\(name)",
                         sizeBytes: size,
@@ -182,7 +223,7 @@ public struct DevArtefactScanner: Sendable {
                         isRecent: isRecent,
                         isSelected: false, // Deselected by default
                         details: isRecent ? "Recent project (active within 7 days)" : "Inactive build artifact"
-                    ))
+                    ), project: parentURL, usage: usage))
                 }
             }
         }

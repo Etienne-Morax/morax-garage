@@ -162,6 +162,12 @@ public struct MoraxMenuBarContent: View {
     public var networkMetrics: NetworkMetricsService
     public var processMetrics: ProcessMetricsService
     public let onOpenMainWindow: () -> Void
+
+    @State private var isBoosting: Bool = false
+    @State private var purgeModel = ClaudeSpacePurgeModel.shared
+    @State private var reclaimEstimate = SpaceReclaimEstimateModel.shared
+    @State private var actionStatusText: String? = nil
+    @AppStorage(AppSettings.diskBufferTargetGBKey) private var diskBufferTargetGB: Double = AppSettings.defaultDiskBufferTargetGB
     
     public init(
         metrics: SystemMetricsService = .shared,
@@ -243,16 +249,20 @@ public struct MoraxMenuBarContent: View {
                 )
                 
                 if let primaryVolume = metrics.currentSnapshot.diskVolumes.first {
+                    let targetGB = AppSettings.clampedDiskBufferTargetGB(diskBufferTargetGB)
+                    let targetLabel = String(format: "%.0f", targetGB)
                     let freeGB = Double(primaryVolume.freeBytes) / (1024.0 * 1024.0 * 1024.0)
-                    let deficitGB = max(0.0, min(200.0, 200.0 - freeGB))
-                    let deficitFraction = deficitGB / 200.0
-                    let isBufferSafe = freeGB >= 200.0
+                    let deficitGB = max(0.0, min(targetGB, targetGB - freeGB))
+                    let deficitFraction = deficitGB / targetGB
+                    let isBufferSafe = freeGB >= targetGB
+                    let warningDeficit = targetGB * 0.5
+                    let criticalDeficit = targetGB * 0.75
                     let bufferColor: Color = {
                         if deficitGB == 0 {
                             return MoraxTheme.successGreen
-                        } else if deficitGB < 100.0 {
+                        } else if deficitGB < warningDeficit {
                             return MoraxTheme.infoBlue
-                        } else if deficitGB < 150.0 {
+                        } else if deficitGB < criticalDeficit {
                             return MoraxTheme.warningAmber
                         } else {
                             return MoraxTheme.oxbloodRed
@@ -260,8 +270,8 @@ public struct MoraxMenuBarContent: View {
                     }()
                     
                     MenuBarMetricRow(
-                        title: "Buffer Deficit (200GB)",
-                        value: isBufferSafe ? "0 GB (-0) • \(ByteCountFormatter.string(fromByteCount: primaryVolume.freeBytes, countStyle: .file)) Free" : "-\(String(format: "%.1f", deficitGB)) GB (\(String(format: "%.1f", freeGB))/200 GB)",
+                        title: "Buffer Deficit (\(targetLabel)GB)",
+                        value: isBufferSafe ? "0 GB (-0) • \(ByteCountFormatter.string(fromByteCount: primaryVolume.freeBytes, countStyle: .file)) Free" : "-\(String(format: "%.1f", deficitGB)) GB (\(String(format: "%.1f", freeGB))/\(targetLabel) GB)",
                         fraction: deficitFraction,
                         color: bufferColor
                     )
@@ -349,8 +359,70 @@ public struct MoraxMenuBarContent: View {
             }
             
             Divider()
-            
+
             // Actions
+            HStack(spacing: 8) {
+                Button(action: {
+                    guard !isBoosting else { return }
+                    isBoosting = true
+                    actionStatusText = "Optimisation Vibe Coding..."
+                    Task {
+                        let res = await VibeCodingBoostService.shared.boostSystem()
+                        await MainActor.run {
+                            isBoosting = false
+                            actionStatusText = "⚡ \(res.summary)"
+                        }
+                    }
+                }) {
+                    HStack(spacing: 4) {
+                        if isBoosting {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "bolt.fill")
+                        }
+                        Text("Mode Vibe")
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(MoraxTheme.warningAmber)
+                .disabled(isBoosting || purgeModel.phase == .purging)
+
+                Button(action: {
+                    purgeModel.analyse()
+                }) {
+                    HStack(spacing: 4) {
+                        if purgeModel.isBusy {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "trash.fill")
+                        }
+                        Text("\(reclaimEstimate.estimate.buttonTitle)…")
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .tint(MoraxTheme.neonRose)
+                .disabled(isBoosting || purgeModel.isBusy)
+                .help("Supprime builds, caches et restes de sessions Claude qui se régénèrent seuls, après confirmation. \(reclaimEstimate.estimate.breakdown)")
+                .task { await reclaimEstimate.refresh(safeToTrashBytes: nil) }
+            }
+
+            ClaudePurgeMenuSection(model: purgeModel)
+
+            if let status = actionStatusText {
+                Text(status)
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(MoraxTheme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 2)
+            }
+
             Button(action: {
                 onOpenMainWindow()
             }) {

@@ -108,7 +108,15 @@ public final class ToolRegistry: @unchecked Sendable {
         async let stats = detectStats()
         async let higgsfield = detectHiggsfield()
         
-        return await [brew, macmon, mole, pearcleaner, stats, higgsfield]
+        let tools = await [brew, macmon, mole, pearcleaner, stats, higgsfield]
+        return Self.applicableTools(tools, for: .current)
+    }
+
+    /// Drops tools the host cannot run: macmon reads Apple Silicon sensors only, so an Intel
+    /// Mac would otherwise be told to install a binary that cannot work there.
+    public static func applicableTools(_ tools: [ToolInfo], for profile: HardwareProfile) -> [ToolInfo] {
+        guard !profile.usesMacmon else { return tools }
+        return tools.filter { $0.id != "macmon" }
     }
     
     public func detectHiggsfield() async -> ToolInfo {

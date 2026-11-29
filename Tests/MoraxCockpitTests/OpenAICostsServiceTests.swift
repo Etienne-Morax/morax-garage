@@ -99,7 +99,9 @@ struct OpenAICostsServiceTests {
         let keyReadCount = { keyReads.withLock { $0 } }
 
         service.startMonitoring()
-        #expect(await waitUntil { requestCount() == 1 })
+        // Wait for the figure to land, not just for the request to leave: stopping while the
+        // response is still in flight leaves no fresh figure and the restart rightly refetches.
+        #expect(await waitUntil { requestCount() == 1 && service.spend != nil })
         service.stopMonitoring()
         let keyReadsBeforeRestart = keyReadCount()
 

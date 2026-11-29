@@ -3,9 +3,11 @@ import MoraxCockpitKit
 
 public struct DashboardView: View {
     @AppStorage("dashboard_show_cockpit_binnacle") private var showCockpitBinnacle: Bool = true
-    @AppStorage("dashboard_show_usage_quotas") private var showUsageQuotas: Bool = true
-    @AppStorage("morax_higgsfield_monitoring_enabled") private var showHiggsfieldGauge: Bool = true
-    @AppStorage("morax_metamuse_monitoring_enabled") private var showMetaMuseGauge: Bool = true
+    // AppSettings saves the first-launch value of these keys; false only covers a read
+    // before that, so an unconfigured provider never shows up as a card in error.
+    @AppStorage(AppSettings.usageQuotasEnabledKey) private var showUsageQuotas: Bool = false
+    @AppStorage(AppSettings.higgsfieldMonitoringEnabledKey) private var showHiggsfieldGauge: Bool = false
+    @AppStorage(AppSettings.metamuseMonitoringEnabledKey) private var showMetaMuseGauge: Bool = false
     @State private var usageQuotaService = UsageQuotaService.shared
     @State private var openAICostsService = OpenAICostsService.shared
     @State private var selectedDomainForDetails: AppCacheDomainMetrics? = nil
@@ -154,8 +156,26 @@ private struct LiveSecondaryDeckSection: View {
 private struct CockpitHeaderBar: View {
     private var settings = AppSettings.shared
     @State private var isRefreshing = false
-    
+    @State private var isBoosting = false
+    @State private var purgeModel = ClaudeSpacePurgeModel.shared
+    @State private var feedbackMessage: String? = nil
+    @State private var feedbackColor: Color = MoraxTheme.warningAmber
+
+    /// How long the Mode Vibe result banner stays before it clears itself.
+    private static let feedbackDisplayNanoseconds: UInt64 = 6_000_000_000
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            headerRow
+
+            // Temporary feedback banner on action result
+            if let feedback = feedbackMessage {
+                feedbackBanner(feedback)
+            }
+        }
+    }
+
+    private var headerRow: some View {
         HStack(alignment: .center, spacing: 10) {
             // Title & Subtitle Section
             VStack(alignment: .leading, spacing: 2) {
@@ -212,8 +232,15 @@ private struct CockpitHeaderBar: View {
             HStack(spacing: 7) {
                 // 1. Live Telemetry Status Pill
                 TelemetryStatusPill()
-                
-                // 2. Toggle Mini Cockpit HUD Floating Button
+
+                // 2. Mode Vibe Coding Button
+                vibeButton
+
+                // 3. Libérer l'espace: purge of Claude Code session leftovers
+                ClaudePurgeHeaderButton()
+                    .disabled(isBoosting)
+
+                // 4. Toggle Mini Cockpit HUD Floating Button
                 Button(action: {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                         let newState = !settings.miniCockpitEnabled
@@ -264,10 +291,10 @@ private struct CockpitHeaderBar: View {
                 .help(settings.miniCockpitEnabled ? "Masquer le Mini Cockpit (HUD Always-On flottant)" : "Activer le Mini Cockpit (HUD Always-On flottant)")
                 .fixedSize(horizontal: true, vertical: false)
                 
-                // 3. Uptime Pill
+                // 5. Uptime Pill
                 UptimePill()
                 
-                // 4. Refresh Button
+                // 6. Refresh Button
                 Button(action: {
                     isRefreshing = true
                     Task {
@@ -297,6 +324,108 @@ private struct CockpitHeaderBar: View {
                 .fixedSize()
             }
         }
+    }
+
+    private var vibeButton: some View {
+        Button(action: runVibeBoost) {
+            HStack(spacing: 5) {
+                if isBoosting {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 10, weight: .bold))
+                }
+
+                ViewThatFits(in: .horizontal) {
+                    Text(isBoosting ? "Boost en cours..." : "Mode Vibe Coding")
+                        .font(.system(size: 10, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+
+                    Text(isBoosting ? "Boost..." : "Mode Vibe")
+                        .font(.system(size: 10, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+
+                    Text("Vibe")
+                        .font(.system(size: 10, weight: .bold))
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .foregroundStyle(MoraxTheme.warningAmber)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(MoraxTheme.warningAmber.opacity(0.16))
+            .overlay(
+                Capsule()
+                    .stroke(MoraxTheme.warningAmber.opacity(0.45), lineWidth: 1)
+            )
+            .clipShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .help("Optimise le système pour le Vibe Coding : ferme les simulateurs, tue les démons git fsmonitor et les processus orphelins")
+        .disabled(isBoosting || purgeModel.phase == .purging)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func runVibeBoost() {
+        guard !isBoosting else { return }
+        isBoosting = true
+        Task {
+            let result = await VibeCodingBoostService.shared.boostSystem()
+            await MainActor.run {
+                isBoosting = false
+                feedbackColor = MoraxTheme.warningAmber
+                withAnimation {
+                    feedbackMessage = "⚡ Vibe Coding : \(result.summary)"
+                }
+            }
+            try? await Task.sleep(nanoseconds: Self.feedbackDisplayNanoseconds)
+            await MainActor.run {
+                withAnimation {
+                    if feedbackMessage?.contains("Vibe Coding") == true {
+                        feedbackMessage = nil
+                    }
+                }
+            }
+        }
+    }
+
+    private func feedbackBanner(_ feedback: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: feedback.contains("⚡") ? "bolt.fill" : "sparkles")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(feedbackColor)
+
+            Text(feedback)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(MoraxTheme.textPrimary)
+                .lineLimit(2)
+
+            Spacer()
+
+            Button {
+                withAnimation {
+                    feedbackMessage = nil
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(MoraxTheme.textMuted)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(feedbackColor.opacity(0.12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(feedbackColor.opacity(0.3), lineWidth: 1)
+        )
+        .clipShape(.rect(cornerRadius: 6))
+        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 }
 
@@ -444,6 +573,9 @@ private struct PanoramicInstrumentBinnacle: View {
     @State private var metrics = SystemMetricsService.shared
     var style: CockpitGaugeStyle = .standard
     @State private var isHovered = false
+    @AppStorage(AppSettings.diskBufferTargetGBKey) private var diskBufferTargetGB: Double = AppSettings.defaultDiskBufferTargetGB
+    @State private var showBufferSettingsPopover = false
+    @State private var bufferDraftText = ""
     
     private var snapshot: SystemSnapshot {
         metrics.currentSnapshot
@@ -465,12 +597,12 @@ private struct PanoramicInstrumentBinnacle: View {
         max(4.0, ceil(Double(snapshot.memory.swapTotalBytes) / (1024.0 * 1024.0 * 1024.0)))
     }
     
-    // Primary Disk Volume calculations (200 GB Headroom Target)
+    // Primary Disk Volume calculations (configurable Headroom Target)
     private var primaryVolume: DiskVolumeInfo? {
         snapshot.diskVolumes.first(where: { !$0.isRemovable }) ?? snapshot.diskVolumes.first
     }
     private var targetFreeBufferGB: Double {
-        200.0
+        AppSettings.clampedDiskBufferTargetGB(diskBufferTargetGB)
     }
     private var primaryVolumeFreeGB: Double {
         guard let vol = primaryVolume else { return 0 }
@@ -552,6 +684,25 @@ private struct PanoramicInstrumentBinnacle: View {
         GaugeFormatting.frequency(mhz: mhz)
     }
     
+    private var hardware: HardwareProfile { HardwareProfile.current }
+
+    private var gpuFooterLeft: String {
+        if snapshot.isMacmonActive {
+            return snapshot.gpuFreqMHz.map { "Fréq. \(formatFrequency($0))" } ?? "Apple Silicon"
+        }
+        return hardware.isIntel ? hardware.shortCPUName : "Standby"
+    }
+
+    private var gpuFooterRight: String {
+        if snapshot.isMacmonActive {
+            return snapshot.gpuPower > 0 ? String(format: "%.1f W", snapshot.gpuPower) : "Nominal"
+        }
+        if hardware.isIntel, let temp = snapshot.gpuTemp {
+            return AppSettings.shared.formattedTemperature(celsius: temp) ?? String(format: "%.0f°C", temp)
+        }
+        return "Natif"
+    }
+
     private var gpuSubtitle: String {
         if let freq = snapshot.gpuFreqMHz {
             if snapshot.gpuPower > 0 {
@@ -562,7 +713,8 @@ private struct PanoramicInstrumentBinnacle: View {
         } else if snapshot.gpuPower > 0 {
             return String(format: "%.1f W GPU", snapshot.gpuPower)
         } else {
-            return snapshot.isMacmonActive ? "Apple Silicon GPU" : "macmon requis"
+            if snapshot.isMacmonActive { return "Apple Silicon GPU" }
+            return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : "macmon requis"
         }
     }
     
@@ -581,13 +733,14 @@ private struct PanoramicInstrumentBinnacle: View {
     }
     
     private var storageConfig: AutomotiveGaugeConfig {
-        AutomotiveGaugeConfig(
+        let target = targetFreeBufferGB
+        return AutomotiveGaugeConfig(
             title: "Déficit Buffer",
             unit: "GB",
             minValue: 0,
-            maxValue: targetFreeBufferGB,
-            warningThreshold: 100,
-            criticalThreshold: 150,
+            maxValue: target,
+            warningThreshold: target * 0.5,
+            criticalThreshold: target * 0.75,
             majorTicksCount: 4,
             minorTicksPerInterval: 4,
             displayDecimals: 1,
@@ -736,10 +889,10 @@ private struct PanoramicInstrumentBinnacle: View {
         DialPodCard(
             title: "CHARGE GPU",
             gradientColors: [Color(hex: "#00E5FF"), Color(hex: "#38BDF8")],
-            footerLeft: snapshot.isMacmonActive ? (snapshot.gpuFreqMHz.map { "Fréq. \(formatFrequency($0))" } ?? "Apple Silicon") : "Standby",
-            footerRight: snapshot.isMacmonActive ? (snapshot.gpuPower > 0 ? String(format: "%.1f W", snapshot.gpuPower) : "Nominal") : "Natif"
+            footerLeft: gpuFooterLeft,
+            footerRight: gpuFooterRight
         ) {
-            if snapshot.isMacmonActive {
+            if snapshot.isMacmonActive || hardware.isIntel {
                 AutomotiveGauge(
                     value: snapshot.gpuUsage * 100,
                     config: gpuConfig,
@@ -774,21 +927,25 @@ private struct PanoramicInstrumentBinnacle: View {
             } else {
                 UnavailableGaugePlaceholder(
                     title: "Puissance",
-                    reason: "macmon requis",
+                    reason: hardware.isIntel ? "Non mesurée sur Intel" : "macmon requis",
                     iconName: "bolt.slash",
                     style: style
                 )
             }
         }
         
-        // DIAL 6: 200 GB BUFFER HEADROOM (Cyan / Azure Blue)
+        // DIAL 6: CONFIGURABLE BUFFER HEADROOM (Cyan / Azure Blue)
+        let targetGB = targetFreeBufferGB
+        let targetLabel = String(format: "%.0f", targetGB)
         let isBufferTargetMet = bufferDeficitGB == 0
+        let warningDeficit = targetGB * 0.5
+        let criticalDeficit = targetGB * 0.75
         let bufferColors: [Color] = {
             if bufferDeficitGB == 0 {
                 return [Color(hex: "#00E5FF"), Color(hex: "#3B82F6")]
-            } else if bufferDeficitGB < 100 {
+            } else if bufferDeficitGB < warningDeficit {
                 return [Color(hex: "#00E5FF"), Color(hex: "#6366F1")]
-            } else if bufferDeficitGB < 150 {
+            } else if bufferDeficitGB < criticalDeficit {
                 return [Color(hex: "#F59E0B"), Color(hex: "#F43F5E")]
             } else {
                 return [Color(hex: "#EF4444"), Color(hex: "#991B1B")]
@@ -796,16 +953,33 @@ private struct PanoramicInstrumentBinnacle: View {
         }()
         
         DialPodCard(
-            title: "BUFFER 200 GB",
+            title: "BUFFER \(targetLabel) GB",
             gradientColors: bufferColors,
             footerLeft: primaryVolume?.name ?? "Macintosh HD",
-            footerRight: isBufferTargetMet ? "200/200 GB OK" : "\(String(format: "%.1f", primaryVolumeFreeGB))/200 GB"
+            footerRight: isBufferTargetMet ? "\(targetLabel)/\(targetLabel) GB OK" : "\(String(format: "%.1f", primaryVolumeFreeGB))/\(targetLabel) GB",
+            headerAccessory: {
+                Button {
+                    bufferDraftText = targetLabel
+                    showBufferSettingsPopover.toggle()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(MoraxTheme.textSecondary)
+                        .padding(3)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Configurer le seuil du buffer disque (Go)")
+                .popover(isPresented: $showBufferSettingsPopover, arrowEdge: .bottom) {
+                    bufferTargetPopover
+                }
+            }
         ) {
             let subtitleText: String = {
                 if isBufferTargetMet {
                     return "\(ByteCountFormatter.string(fromByteCount: primaryVolume?.freeBytes ?? 0, countStyle: .file)) LIBRE"
                 } else {
-                    return String(format: "%.1f / 200 GB DISPO", primaryVolumeFreeGB)
+                    return String(format: "%.1f / %.0f GB DISPO", primaryVolumeFreeGB, targetGB)
                 }
             }()
             
@@ -817,14 +991,101 @@ private struct PanoramicInstrumentBinnacle: View {
             )
         }
     }
+
+    private func commitBufferTarget(_ value: Double) {
+        let clamped = AppSettings.clampedDiskBufferTargetGB(value)
+        diskBufferTargetGB = clamped
+        AppSettings.shared.diskBufferTargetGB = clamped
+        bufferDraftText = String(format: "%.0f", clamped)
+    }
+
+    private func commitBufferDraftText() {
+        let normalized = bufferDraftText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".")
+        if let parsed = Double(normalized) {
+            commitBufferTarget(parsed)
+        } else {
+            bufferDraftText = String(format: "%.0f", targetFreeBufferGB)
+        }
+    }
+
+    private var bufferTargetPopover: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Buffer de sûreté disque")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(MoraxTheme.textPrimary)
+                Text("Espace libre cible à conserver sur le volume principal.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(MoraxTheme.textSecondary)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Go", text: $bufferDraftText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .frame(width: 76)
+                    .onSubmit {
+                        commitBufferDraftText()
+                    }
+                Text("Go")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(MoraxTheme.textSecondary)
+
+                Stepper(
+                    "",
+                    value: Binding(
+                        get: { targetFreeBufferGB },
+                        set: { commitBufferTarget($0) }
+                    ),
+                    in: AppSettings.minDiskBufferTargetGB...AppSettings.maxDiskBufferTargetGB,
+                    step: 10
+                )
+                .labelsHidden()
+
+                Spacer()
+
+                Button("Appliquer") {
+                    commitBufferDraftText()
+                    showBufferSettingsPopover = false
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 6) {
+                ForEach([50, 100, 150, 200, 300, 500], id: \.self) { preset in
+                    let isSelected = Int(targetFreeBufferGB) == preset
+                    Button("\(preset) Go") {
+                        commitBufferTarget(Double(preset))
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(isSelected ? MoraxTheme.infoBlue.opacity(0.20) : MoraxTheme.surfaceSubtle)
+                    .foregroundStyle(isSelected ? MoraxTheme.infoBlue : MoraxTheme.textSecondary)
+                    .clipShape(.rect(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(isSelected ? MoraxTheme.infoBlue.opacity(0.6) : MoraxTheme.border, lineWidth: 1)
+                    )
+                }
+            }
+        }
+        .padding(14)
+        .frame(width: 340)
+    }
 }
 
 // MARK: - Dial Pod Container Card
-private struct DialPodCard<Content: View>: View {
+private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
     let title: String
     let gradientColors: [Color]
     let footerLeft: String
     let footerRight: String
+    let headerAccessory: HeaderAccessory
     let content: Content
     @Environment(\.colorScheme) private var colorScheme
     
@@ -833,12 +1094,14 @@ private struct DialPodCard<Content: View>: View {
         gradientColors: [Color],
         footerLeft: String,
         footerRight: String,
+        @ViewBuilder headerAccessory: () -> HeaderAccessory,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.gradientColors = gradientColors
         self.footerLeft = footerLeft
         self.footerRight = footerRight
+        self.headerAccessory = headerAccessory()
         self.content = content()
     }
     
@@ -875,6 +1138,7 @@ private struct DialPodCard<Content: View>: View {
                         )
                     )
                 Spacer()
+                headerAccessory
             }
             .padding(.horizontal, 4)
             
@@ -913,6 +1177,25 @@ private struct DialPodCard<Content: View>: View {
                 .stroke(MoraxTheme.border, lineWidth: 1)
         )
         .clipShape(.rect(cornerRadius: 10))
+    }
+}
+
+private extension DialPodCard where HeaderAccessory == EmptyView {
+    init(
+        title: String,
+        gradientColors: [Color],
+        footerLeft: String,
+        footerRight: String,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: title,
+            gradientColors: gradientColors,
+            footerLeft: footerLeft,
+            footerRight: footerRight,
+            headerAccessory: { EmptyView() },
+            content: content
+        )
     }
 }
 

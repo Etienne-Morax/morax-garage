@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+<a id="104"></a>
+## [1.0.4] - 2026-11-29
+
+### Added
+- Liaison facultative avec Morax One dans les réglages (« Relier à Morax One ») : chaque nettoyage qui a déplacé des éléments vers la Corbeille compte comme un entretien du Mac dans Morax The Game. Seul le fait part (type, date, identifiant d'installation), jamais un chemin ni une taille. Connexion OAuth avec PKCE, jetons au trousseau, file d'envoi conservée entre deux lancements. Invisible tant qu'aucun Client ID Morax One n'est configuré, donc absente des builds publics.
+- Bouton « Libérer l'espace » (tableau de bord et barre des menus) : supprime ce que les sessions Claude Code laissent derrière elles. Une analyse mesure d'abord, par catégorie, les dossiers de dépendances et de build ignorés par git dans les worktrees Claude en réserve ou inactifs depuis 24 h (node_modules, .next, .build…), le contenu des simulateurs iOS éteints, les versions remplacées de Claude Code qu'aucune session n'exécute et le DerivedData Xcode inactif. Rien ne part avant confirmation, et chaque élément est revérifié juste avant d'être supprimé ; les worktrees où une session ou un processus travaille sont laissés en place, ceux actifs dans les dernières 24 h ne sont proposés qu'en option. Ces éléments se régénèrent : ils sont supprimés définitivement pour libérer l'espace tout de suite, seule exception à la règle de la Corbeille.
+- « Libérer l'espace » couvre aussi ce qu'un nettoyage manuel de disque plein a récupéré : dépendances et builds ignorés par git (node_modules, .build, .venv, venv, .pnpm-store…) des projets sans activité depuis 24 h (ceux actifs plus récemment en option), symboles d'appareils copiés par Xcode et inutilisés depuis 24 h, caches de téléchargement npm, uv, pip, Yarn, Go, CocoaPods, Homebrew et SwiftPM, anciens navigateurs Playwright, caches d'Aftershoot, Antigravity, CapCut, Camera Raw et des mises à jour Google, et, en option, aperçus Lightroom Classic et caches de session Capture One. Un cache n'est proposé que si son app est fermée, qu'aucun programme ne s'exécute depuis lui et qu'il n'a pas été modifié depuis une heure ; ces vérifications sont refaites juste avant la suppression. Un dossier de build qui contient une archive Xcode ou un .ipa est laissé en place.
+- Carte Higgsfield : date de renouvellement du forfait (saisie dans les Réglages, le CLI ne la fournit pas) et prochaine recharge mensuelle des crédits, avec compte à rebours.
+
+### Changed
+- Premier lancement sur un Mac neuf : les compteurs IA (quotas Claude/Codex, Higgsfield, Muse) et l'onglet « Sync Photos » sont désactivés tant qu'ils n'ont pas été configurés sur ce Mac, au lieu de s'afficher en erreur. Un réglage déjà utilisé reste actif : URL du cockpit renseignée, CLI `higgsfield` ou `muse` installé, dossiers Sync Photos déjà enregistrés. Nouvel interrupteur « Afficher l'onglet Sync Photos » dans les Réglages.
+- README : premier lancement (accès complet au disque, services facultatifs, « Ouvrir quand même » depuis macOS 15). `DISTRIBUTION.md` §7 décrit la vérification de mise à jour réelle.
+
 <a id="103"></a>
 ## [1.0.3] - 2026-10-19
 

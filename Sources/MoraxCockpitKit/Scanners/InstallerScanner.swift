@@ -3,6 +3,9 @@ import Foundation
 public struct InstallerScanner: Sendable {
     private let trashService = TrashService.shared
     public static let minArchiveSizeBytes: Int64 = 50 * 1024 * 1024 // 50 MB
+    /// A disk image or package macOS never saw arrive is something made on this Mac (a
+    /// backup, an encrypted volume, a build): nothing to re-download.
+    static let localImageReason = "Created on this Mac, not downloaded — there is no download to fall back on."
     
     public init() {}
     
@@ -66,7 +69,7 @@ public struct InstallerScanner: Sendable {
     ///
     /// An archive without that flag was produced on this Mac — an export, a backup, a
     /// deliverable — and telling the user it "can be re-downloaded" would be wrong.
-    private func wasDownloaded(_ url: URL) -> Bool {
+    static func wasDownloaded(_ url: URL) -> Bool {
         let values = try? url.resourceValues(forKeys: [.quarantinePropertiesKey])
         return values?.quarantineProperties != nil
     }
@@ -110,14 +113,17 @@ public struct InstallerScanner: Sendable {
                 }
             } else if ext == "dmg" {
                 if size > 0 {
+                    let downloaded = Self.wasDownloaded(file)
                     results.append(FileItem(
                         url: file,
                         name: file.lastPathComponent,
                         sizeBytes: size,
                         modifiedDate: modDate,
                         category: .installerDMG,
-                        riskTier: .rebuildCost,
-                        riskReason: "Downloaded disk image — will need to be re-downloaded if installer is needed again.",
+                        riskTier: downloaded ? .rebuildCost : .destructive,
+                        riskReason: downloaded
+                            ? "Downloaded disk image — will need to be re-downloaded if installer is needed again."
+                            : Self.localImageReason,
                         isSelected: false,
                         details: "Disk Image in \(dirName)"
                     ))
@@ -130,15 +136,17 @@ public struct InstallerScanner: Sendable {
                         sizeBytes: size,
                         modifiedDate: modDate,
                         category: .installerPKG,
-                        riskTier: .rebuildCost,
-                        riskReason: "Downloaded installer package — will need to be re-downloaded if needed again.",
+                        riskTier: Self.wasDownloaded(file) ? .rebuildCost : .destructive,
+                        riskReason: Self.wasDownloaded(file)
+                            ? "Downloaded installer package — will need to be re-downloaded if needed again."
+                            : Self.localImageReason,
                         isSelected: false,
                         details: "Installer Package in \(dirName)"
                     ))
                 }
             } else if ext == "zip" || ext == "tar" || ext == "gz" || ext == "xz" {
                 if size >= Self.minArchiveSizeBytes {
-                    let downloaded = wasDownloaded(file)
+                    let downloaded = Self.wasDownloaded(file)
                     results.append(FileItem(
                         url: file,
                         name: file.lastPathComponent,
