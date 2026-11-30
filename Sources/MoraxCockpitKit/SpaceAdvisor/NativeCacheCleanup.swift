@@ -11,10 +11,10 @@ public enum NativeCleanupKind: String, Codable, Sendable, CaseIterable, Equatabl
 
     var title: String {
         switch self {
-        case .dockerColima: return "Docker / Colima : cache de build"
-        case .pnpm: return "Store pnpm (paquets non référencés)"
-        case .uv: return "Cache uv (entrées inutilisées)"
-        case .npm: return "Cache npm"
+        case .dockerColima: return String(localized: "Docker / Colima : cache de build")
+        case .pnpm: return String(localized: "Store pnpm (paquets non référencés)")
+        case .uv: return String(localized: "Cache uv (entrées inutilisées)")
+        case .npm: return String(localized: "Cache npm")
         }
     }
 
@@ -141,7 +141,7 @@ public struct NativeCacheScanner: Sendable {
         let footprint = FolderFootprint.measure(folder)
         guard footprint.bytes >= AIDevSpaceThresholds.minimumRowBytes else { return nil }
         let size = ByteCountFormatter.string(fromByteCount: footprint.bytes, countStyle: .file)
-        let command = kind.commands.map { ([$0.tool] + $0.arguments).joined(separator: " ") }.joined(separator: " puis ")
+        let command = kind.commands.map { ([$0.tool] + $0.arguments).joined(separator: " ") }.joined(separator: String(localized: " puis "))
         return SpaceSuggestion(
             id: "aidev_native_\(kind.rawValue)",
             title: kind.title,
@@ -153,8 +153,8 @@ public struct NativeCacheScanner: Sendable {
             itemCount: 1,
             riskTier: isHeld ? .blocked : .rebuildCost,
             riskReason: isHeld
-                ? "Protégé : \(kind.tool) tourne en ce moment (un serveur MCP lancé par \(kind.tool) compte aussi). Relancez l'analyse quand il est arrêté."
-                : "Nettoyé par `\(command)`, pas par la Corbeille : l'espace est libéré tout de suite. Les paquets retirés seront re-téléchargés au besoin.",
+                ? String(localized: "Protégé : \(kind.tool) tourne en ce moment (un serveur MCP lancé par \(kind.tool) compte aussi). Relancez l'analyse quand il est arrêté.")
+                : String(localized: "Nettoyé par `\(command)`, pas par la Corbeille : l'espace est libéré tout de suite. Les paquets retirés seront re-téléchargés au besoin."),
             urls: [folder],
             actionKind: .nativeCleanup(kind),
             lastModifiedDate: footprint.newestModification
@@ -170,12 +170,12 @@ public struct NativeCacheScanner: Sendable {
         return SpaceSuggestion(
             id: "aidev_native_\(NativeCleanupKind.dockerColima.rawValue)",
             title: NativeCleanupKind.dockerColima.title,
-            subtitle: "Cache de build récupérable : \(size) • fstrim rend ensuite au Mac l'espace libéré dans la VM",
+            subtitle: String(localized: "Cache de build récupérable : \(size) • fstrim rend ensuite au Mac l'espace libéré dans la VM"),
             source: .aiDev,
             sizeBytes: reclaimable,
             itemCount: 1,
             riskTier: .rebuildCost,
-            riskReason: "`docker builder prune -f` puis `colima ssh -- sudo fstrim -a` : ni images, ni conteneurs, ni volumes, ni disque de la VM ne sont supprimés. Les prochains builds seront plus longs.",
+            riskReason: String(localized: "`docker builder prune -f` puis `colima ssh -- sudo fstrim -a` : ni images, ni conteneurs, ni volumes, ni disque de la VM ne sont supprimés. Les prochains builds seront plus longs."),
             urls: [],
             actionKind: .nativeCleanup(.dockerColima)
         )
@@ -221,16 +221,16 @@ public struct NativeCleanupResult: Sendable, Equatable {
     public var summary: String {
         switch outcome {
         case .completed:
-            guard let freed = measuredFreedBytes else { return "\(kind.title) : nettoyé (gain non mesurable)." }
-            return "\(kind.title) : \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) libérés (mesuré sur le disque)."
+            guard let freed = measuredFreedBytes else { return String(localized: "\(kind.title) : nettoyé (gain non mesurable).") }
+            return String(localized: "\(kind.title) : \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) libérés (mesuré sur le disque).")
         case .skipped(.notInstalled):
-            return "\(kind.title) : outil introuvable, rien n'a été lancé."
+            return String(localized: "\(kind.title) : outil introuvable, rien n'a été lancé.")
         case .skipped(.managerRunning):
-            return "\(kind.title) : le gestionnaire tourne en ce moment, rien n'a été lancé."
+            return String(localized: "\(kind.title) : le gestionnaire tourne en ce moment, rien n'a été lancé.")
         case .skipped(.vmStopped):
-            return "\(kind.title) : Colima est arrêté, rien n'a été lancé (la VM n'est jamais démarrée d'ici)."
+            return String(localized: "\(kind.title) : Colima est arrêté, rien n'a été lancé (la VM n'est jamais démarrée d'ici).")
         case .failed(let message):
-            return "\(kind.title) : échec, \(message)"
+            return String(localized: "\(kind.title) : échec, \(message)")
         }
     }
 }
@@ -267,7 +267,10 @@ public struct NativeCleanupExecutor: Sendable {
             let output = runner.run(executable, arguments: command.arguments, timeout: AIDevSpaceThresholds.nativeCommandTimeout)
             guard let output, output.isSuccess else {
                 let detail = output?.standardError.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                let message = "`\(command.tool) \(command.arguments.joined(separator: " "))` a échoué\(detail.isEmpty ? "" : " : \(detail.prefix(200))")."
+                let commandLine = "\(command.tool) \(command.arguments.joined(separator: " "))"
+                let message = detail.isEmpty
+                    ? String(localized: "`\(commandLine)` a échoué.")
+                    : String(localized: "`\(commandLine)` a échoué : \(String(detail.prefix(200))).")
                 return NativeCleanupResult(kind: kind, outcome: .failed(message), measuredFreedBytes: measuredGain(since: before))
             }
         }

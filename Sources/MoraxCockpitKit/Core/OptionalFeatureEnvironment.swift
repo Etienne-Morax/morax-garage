@@ -11,7 +11,7 @@ public struct OptionalFeatureEnvironment: Sendable, Equatable {
     public var hasHiggsfieldCLI: Bool
     /// The Meta Muse CLI (`muse`) is installed.
     public var hasMuseCLI: Bool
-    /// Photo Sync roots were saved once, or set through the environment.
+    /// Photo Sync roots were saved once.
     public var hasPhotoSyncConfiguration: Bool
 
     public init(
@@ -38,18 +38,14 @@ public struct OptionalFeatureEnvironment: Sendable, Equatable {
     public static func detect(
         defaults: UserDefaults,
         usageCockpitBaseURL: String,
-        tools: ToolRegistry = .shared,
-        environment: [String: String] = ProcessInfo.processInfo.environment
+        tools: ToolRegistry = .shared
     ) -> OptionalFeatureEnvironment {
-        let photoSyncFromEnvironment = environment["MORAX_PHOTOSYNC_SSD_ROOT"] != nil
-            || environment["MORAX_PHOTOSYNC_NAS_ROOT"] != nil
-        return OptionalFeatureEnvironment(
+        OptionalFeatureEnvironment(
             hasUsageCockpitURL: !usageCockpitBaseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             hasHiggsfieldCLI: tools.resolveBinaryPath(name: "higgsfield") != nil
                 || tools.resolveBinaryPath(name: "hf") != nil,
             hasMuseCLI: tools.resolveBinaryPath(name: "muse") != nil,
             hasPhotoSyncConfiguration: defaults.data(forKey: PhotoSyncStateService.configurationKey) != nil
-                || photoSyncFromEnvironment
         )
     }
 }

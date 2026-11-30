@@ -5,14 +5,22 @@ public struct DashboardView: View {
     @AppStorage("dashboard_show_cockpit_binnacle") private var showCockpitBinnacle: Bool = true
     // AppSettings saves the first-launch value of these keys; false only covers a read
     // before that, so an unconfigured provider never shows up as a card in error.
-    @AppStorage(AppSettings.usageQuotasEnabledKey) private var showUsageQuotas: Bool = false
+    @AppStorage(AppSettings.usageQuotasEnabledKey) private var isUsageQuotaCardOn: Bool = false
+    @AppStorage(AppSettings.usageCockpitBaseURLKey) private var usageCockpitBaseURL: String = ""
     @AppStorage(AppSettings.higgsfieldMonitoringEnabledKey) private var showHiggsfieldGauge: Bool = false
     @AppStorage(AppSettings.metamuseMonitoringEnabledKey) private var showMetaMuseGauge: Bool = false
     @State private var usageQuotaService = UsageQuotaService.shared
     @State private var openAICostsService = OpenAICostsService.shared
+    @State private var claudeRateLimits = ClaudeRateLimitService.shared
+    @State private var anthropicCostsService = AnthropicCostsService.shared
     @State private var selectedDomainForDetails: AppCacheDomainMetrics? = nil
     
     public init() {}
+
+    /// The optional quota server's card: on and with a server URL.
+    private var showUsageQuotas: Bool {
+        AppSettings.showsUsageQuotaCard(enabled: isUsageQuotaCardOn, baseURL: usageCockpitBaseURL)
+    }
     
     public var body: some View {
         ScrollView {
@@ -29,44 +37,22 @@ public struct DashboardView: View {
                     }
                 }
                 
-                // 3. Compteurs Forfaits IA
+                // 3. Abonnement Claude (limites lues dans la ligne d'état de Claude Code, sur accord)
+                if claudeRateLimits.isInstalled {
+                    ClaudeSubscriptionCard(snapshot: claudeRateLimits.snapshot)
+                }
+
+                // 3b. Compteurs Forfaits IA
                 if showUsageQuotas {
                     UsageQuotaCard()
                 }
                 
-                // 4. Compteurs DeepSeek API, OpenAI API, Muse Code (Meta) & Higgsfield AI sur la même ligne
-                let rawPaidSpends = showUsageQuotas ? (usageQuotaService.cachedSnapshot?.paidApiMonthToDate ?? []) : []
-                let paidSpends: [PaidApiSpend] = showUsageQuotas ? {
-                    var list = rawPaidSpends
-                    if let billed = openAICostsService.spend {
-                        list = list.filter { !PaidApiSpend.isOpenAIAPI($0) } + [billed]
-                    }
-                    let hasOpenAI = list.contains { s in
-                        let p = s.provider.lowercased()
-                        let l = s.label.lowercased()
-                        return p.contains("openai") || l.contains("openai")
-                    }
-                    if !hasOpenAI {
-                        list.append(
-                            PaidApiSpend(
-                                provider: "openai",
-                                label: "OpenAI API",
-                                costUsd: 0.0,
-                                calls: 0,
-                                totalTokens: 0,
-                                since: Date(),
-                                latestAt: nil,
-                                balanceUsd: nil,
-                                balanceCurrency: "USD",
-                                balanceObservedAt: nil,
-                                balanceAvailable: true,
-                                balanceSpendUsd: 0.0,
-                                balanceSpendSince: nil
-                            )
-                        )
-                    }
-                    return list
-                }() : []
+                // 4. Compteurs DeepSeek API, OpenAI API, Anthropic API, Muse Code (Meta) & Higgsfield AI sur la même ligne
+                let paidSpends = PaidSpendLineup.resolve(
+                    cockpitSpends: showUsageQuotas ? (usageQuotaService.cachedSnapshot?.paidApiMonthToDate ?? []) : nil,
+                    billedOpenAI: openAICostsService.spend,
+                    billedAnthropic: anthropicCostsService.spend
+                )
                 let showPaidSpends = !paidSpends.isEmpty
                 let showMetaMuse = showMetaMuseGauge
                 let showHiggsfield = showHiggsfieldGauge
@@ -259,12 +245,12 @@ private struct CockpitHeaderBar: View {
                             .font(.system(size: 10, weight: .bold))
                         
                         ViewThatFits(in: .horizontal) {
-                            Text(settings.miniCockpitEnabled ? "Mini Cockpit (Actif)" : "Mini Cockpit")
+                            Text(settings.miniCockpitEnabled ? String(localized: "Mini Cockpit (Actif)") : String(localized: "Mini Cockpit"))
                                 .font(.system(size: 10, weight: .bold))
                                 .lineLimit(1)
                                 .fixedSize()
                             
-                            Text(settings.miniCockpitEnabled ? "Mini HUD (Actif)" : "Mini HUD")
+                            Text(settings.miniCockpitEnabled ? String(localized: "Mini HUD (Actif)") : String(localized: "Mini HUD"))
                                 .font(.system(size: 10, weight: .bold))
                                 .lineLimit(1)
                                 .fixedSize()
@@ -288,7 +274,7 @@ private struct CockpitHeaderBar: View {
                     .clipShape(.capsule)
                 }
                 .buttonStyle(.plain)
-                .help(settings.miniCockpitEnabled ? "Masquer le Mini Cockpit (HUD Always-On flottant)" : "Activer le Mini Cockpit (HUD Always-On flottant)")
+                .help(settings.miniCockpitEnabled ? String(localized: "Masquer le Mini Cockpit (HUD Always-On flottant)") : String(localized: "Activer le Mini Cockpit (HUD Always-On flottant)"))
                 .fixedSize(horizontal: true, vertical: false)
                 
                 // 5. Uptime Pill
@@ -338,12 +324,12 @@ private struct CockpitHeaderBar: View {
                 }
 
                 ViewThatFits(in: .horizontal) {
-                    Text(isBoosting ? "Boost en cours..." : "Mode Vibe Coding")
+                    Text(isBoosting ? String(localized: "Boost en cours...") : String(localized: "Mode Vibe Coding"))
                         .font(.system(size: 10, weight: .bold))
                         .lineLimit(1)
                         .fixedSize()
 
-                    Text(isBoosting ? "Boost..." : "Mode Vibe")
+                    Text(isBoosting ? String(localized: "Boost...") : String(localized: "Mode Vibe"))
                         .font(.system(size: 10, weight: .bold))
                         .lineLimit(1)
                         .fixedSize()
@@ -375,17 +361,18 @@ private struct CockpitHeaderBar: View {
         isBoosting = true
         Task {
             let result = await VibeCodingBoostService.shared.boostSystem()
+            let boostMessage = String(localized: "⚡ Vibe Coding : \(result.summary)")
             await MainActor.run {
                 isBoosting = false
                 feedbackColor = MoraxTheme.warningAmber
                 withAnimation {
-                    feedbackMessage = "⚡ Vibe Coding : \(result.summary)"
+                    feedbackMessage = boostMessage
                 }
             }
             try? await Task.sleep(nanoseconds: Self.feedbackDisplayNanoseconds)
             await MainActor.run {
                 withAnimation {
-                    if feedbackMessage?.contains("Vibe Coding") == true {
+                    if feedbackMessage == boostMessage {
                         feedbackMessage = nil
                     }
                 }
@@ -475,7 +462,7 @@ private struct TelemetryStatusPill: View {
     private func shortStatusLabel(for status: TelemetryStatus) -> String {
         switch status {
         case .live: return "LIVE"
-        case .fallback: return "RELAIS"
+        case .fallback: return String(localized: "RELAIS")
         case .unavailable: return "OFF"
         case .error: return "ERR"
         }
@@ -615,7 +602,7 @@ private struct PanoramicInstrumentBinnacle: View {
     // Gauge Configurations
     private var cpuConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: "Charge CPU",
+            title: String(localized: "Charge CPU"),
             unit: "%",
             minValue: 0,
             maxValue: 100,
@@ -629,7 +616,7 @@ private struct PanoramicInstrumentBinnacle: View {
     
     private var ramConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: hasKernelPressure ? "Pression mémoire" : "Mémoire Vive",
+            title: hasKernelPressure ? String(localized: "Pression mémoire") : String(localized: "Mémoire Vive"),
             unit: "%",
             minValue: 0,
             maxValue: 100,
@@ -643,7 +630,7 @@ private struct PanoramicInstrumentBinnacle: View {
     
     private var swapConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: "Signal Swap",
+            title: String(localized: "Signal Swap"),
             unit: "GB",
             minValue: 0,
             maxValue: swapTotalGB,
@@ -657,7 +644,7 @@ private struct PanoramicInstrumentBinnacle: View {
     
     private var gpuConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: "Charge GPU",
+            title: String(localized: "Charge GPU"),
             unit: "%",
             minValue: 0,
             maxValue: 100,
@@ -688,19 +675,19 @@ private struct PanoramicInstrumentBinnacle: View {
 
     private var gpuFooterLeft: String {
         if snapshot.isMacmonActive {
-            return snapshot.gpuFreqMHz.map { "Fréq. \(formatFrequency($0))" } ?? "Apple Silicon"
+            return snapshot.gpuFreqMHz.map { String(localized: "Fréq. \(formatFrequency($0))") } ?? "Apple Silicon"
         }
         return hardware.isIntel ? hardware.shortCPUName : "Standby"
     }
 
     private var gpuFooterRight: String {
         if snapshot.isMacmonActive {
-            return snapshot.gpuPower > 0 ? String(format: "%.1f W", snapshot.gpuPower) : "Nominal"
+            return snapshot.gpuPower > 0 ? String(format: "%.1f W", snapshot.gpuPower) : String(localized: "Nominal")
         }
         if hardware.isIntel, let temp = snapshot.gpuTemp {
             return AppSettings.shared.formattedTemperature(celsius: temp) ?? String(format: "%.0f°C", temp)
         }
-        return "Natif"
+        return String(localized: "Natif")
     }
 
     private var gpuSubtitle: String {
@@ -708,19 +695,19 @@ private struct PanoramicInstrumentBinnacle: View {
             if snapshot.gpuPower > 0 {
                 return "\(formatFrequency(freq)) • \(String(format: "%.1f W", snapshot.gpuPower))"
             } else {
-                return "Fréq. \(formatFrequency(freq))"
+                return String(localized: "Fréq. \(formatFrequency(freq))")
             }
         } else if snapshot.gpuPower > 0 {
             return String(format: "%.1f W GPU", snapshot.gpuPower)
         } else {
             if snapshot.isMacmonActive { return "Apple Silicon GPU" }
-            return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : "macmon requis"
+            return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : String(localized: "macmon requis")
         }
     }
     
     private var powerConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: "Puissance",
+            title: String(localized: "Puissance"),
             unit: "W",
             minValue: 0,
             maxValue: 100,
@@ -735,7 +722,7 @@ private struct PanoramicInstrumentBinnacle: View {
     private var storageConfig: AutomotiveGaugeConfig {
         let target = targetFreeBufferGB
         return AutomotiveGaugeConfig(
-            title: "Déficit Buffer",
+            title: String(localized: "Déficit Buffer"),
             unit: "GB",
             minValue: 0,
             maxValue: target,
@@ -845,9 +832,9 @@ private struct PanoramicInstrumentBinnacle: View {
         
         // DIAL 2: UNIFIED RAM (Purple / Indigo)
         DialPodCard(
-            title: "RAM UNIFIÉE",
+            title: String(localized: "RAM UNIFIÉE"),
             gradientColors: [Color(hex: "#A855F7"), Color(hex: "#6366F1")],
-            footerLeft: "Dispo \(snapshot.memory.formattedAvailable)",
+            footerLeft: String(localized: "Dispo \(snapshot.memory.formattedAvailable)"),
             footerRight: "Comp \(snapshot.memory.formattedCompressed)"
         ) {
             AutomotiveGauge(
@@ -874,20 +861,20 @@ private struct PanoramicInstrumentBinnacle: View {
         DialPodCard(
             title: "SWAP SIGNAL",
             gradientColors: snapshot.isSwapHigh ? [Color(hex: "#EF4444"), Color(hex: "#DC2626")] : [Color(hex: "#6366F1"), Color(hex: "#EC4899")],
-            footerLeft: snapshot.isSwapHigh ? "Élevé" : (snapshot.swapUsed == 0 ? "Inactif" : "Nominal"),
-            footerRight: "\(snapshot.memory.formattedSwapUsed) actif"
+            footerLeft: snapshot.isSwapHigh ? String(localized: "Élevé") : (snapshot.swapUsed == 0 ? String(localized: "Inactif") : String(localized: "Nominal")),
+            footerRight: String(localized: "\(snapshot.memory.formattedSwapUsed) actif")
         ) {
             AutomotiveGauge(
                 value: swapUsedGB,
                 config: swapConfig,
                 style: style,
-                subtitle: snapshot.swapUsed == 0 ? "0 B (OPTIMAL)" : "\(snapshot.memory.formattedSwapUsed) ACTIF"
+                subtitle: snapshot.swapUsed == 0 ? String(localized: "0 B (OPTIMAL)") : String(localized: "\(snapshot.memory.formattedSwapUsed) ACTIF")
             )
         }
         
         // DIAL 4: GPU LOAD & FREQUENCY (Cyan / Sky Blue)
         DialPodCard(
-            title: "CHARGE GPU",
+            title: String(localized: "CHARGE GPU"),
             gradientColors: [Color(hex: "#00E5FF"), Color(hex: "#38BDF8")],
             footerLeft: gpuFooterLeft,
             footerRight: gpuFooterRight
@@ -902,8 +889,8 @@ private struct PanoramicInstrumentBinnacle: View {
                 )
             } else {
                 UnavailableGaugePlaceholder(
-                    title: "Charge GPU",
-                    reason: "macmon requis",
+                    title: String(localized: "Charge GPU"),
+                    reason: String(localized: "macmon requis"),
                     iconName: "display",
                     style: style
                 )
@@ -912,22 +899,22 @@ private struct PanoramicInstrumentBinnacle: View {
         
         // DIAL 5: SYSTEM POWER & THERMALS (Coral / Rose)
         DialPodCard(
-            title: "PUISSANCE",
+            title: String(localized: "PUISSANCE"),
             gradientColors: [Color(hex: "#FB923C"), Color(hex: "#F43F5E")],
             footerLeft: snapshot.isMacmonActive ? "CPU: \(String(format: "%.1fW", snapshot.cpuPower))" : "Standby",
-            footerRight: snapshot.isMacmonActive ? "GPU: \(String(format: "%.1fW", snapshot.gpuPower))" : "Natif"
+            footerRight: snapshot.isMacmonActive ? "GPU: \(String(format: "%.1fW", snapshot.gpuPower))" : String(localized: "Natif")
         ) {
             if snapshot.isMacmonActive {
                 AutomotiveGauge(
                     value: snapshot.systemPower,
                     config: powerConfig,
                     style: style,
-                    subtitle: String(format: "%.1f W SYSTÈME", snapshot.systemPower)
+                    subtitle: String(localized: "\(String(format: "%.1f", snapshot.systemPower)) W SYSTÈME")
                 )
             } else {
                 UnavailableGaugePlaceholder(
-                    title: "Puissance",
-                    reason: hardware.isIntel ? "Non mesurée sur Intel" : "macmon requis",
+                    title: String(localized: "Puissance"),
+                    reason: hardware.isIntel ? String(localized: "Non mesurée sur Intel") : String(localized: "macmon requis"),
                     iconName: "bolt.slash",
                     style: style
                 )
@@ -977,9 +964,9 @@ private struct PanoramicInstrumentBinnacle: View {
         ) {
             let subtitleText: String = {
                 if isBufferTargetMet {
-                    return "\(ByteCountFormatter.string(fromByteCount: primaryVolume?.freeBytes ?? 0, countStyle: .file)) LIBRE"
+                    return String(localized: "\(ByteCountFormatter.string(fromByteCount: primaryVolume?.freeBytes ?? 0, countStyle: .file)) LIBRE")
                 } else {
-                    return String(format: "%.1f / %.0f GB DISPO", primaryVolumeFreeGB, targetGB)
+                    return String(localized: "\(String(format: "%.1f", primaryVolumeFreeGB)) / \(String(format: "%.0f", targetGB)) GB DISPO")
                 }
             }()
             
@@ -1111,10 +1098,10 @@ private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
         } else if title.contains("RAM") {
             return [Color(hex: "#7E22CE"), Color(hex: "#6D28D9")]
         } else if title.contains("SWAP") {
-            return footerLeft == "Élevé" ? [Color(hex: "#DC2626"), Color(hex: "#991B1B")] : [Color(hex: "#4338CA"), Color(hex: "#BE185D")]
+            return footerLeft == String(localized: "Élevé") ? [Color(hex: "#DC2626"), Color(hex: "#991B1B")] : [Color(hex: "#4338CA"), Color(hex: "#BE185D")]
         } else if title.contains("GPU") {
             return [Color(hex: "#0369A1"), Color(hex: "#0284C7")]
-        } else if title.contains("PUISSANCE") {
+        } else if title.contains(String(localized: "PUISSANCE")) {
             return [Color(hex: "#C2410C"), Color(hex: "#BE123C")]
         } else if title.contains("BUFFER") {
             return [Color(hex: "#0369A1"), Color(hex: "#1D4ED8")]
@@ -1237,9 +1224,9 @@ private struct AppAndSystemCacheCard: View {
         timeFormatter.dateStyle = .none
         
         if calendar.isDateInToday(date) {
-            return "Aujourd'hui à \(timeFormatter.string(from: date))"
+            return String(localized: "Aujourd'hui à \(timeFormatter.string(from: date))")
         } else if calendar.isDateInYesterday(date) {
-            return "Hier à \(timeFormatter.string(from: date))"
+            return String(localized: "Hier à \(timeFormatter.string(from: date))")
         } else {
             let dateFormatter = DateFormatter()
             dateFormatter.dateStyle = .short
@@ -1324,7 +1311,7 @@ private struct AppAndSystemCacheCard: View {
                 CacheAggregatePill(
                     title: "Apps Pro",
                     subtitle: "Resolve, LR, PS, C1",
-                    value: isScanning && snapshot.controlledAppsTotal == 0 ? "Scan..." : snapshot.formattedControlledAppsTotal,
+                    value: isScanning && snapshot.controlledAppsTotal == 0 ? String(localized: "Scan...") : snapshot.formattedControlledAppsTotal,
                     gradientColors: [MoraxTheme.cleanCrimson, MoraxTheme.vividRose],
                     icon: "camera.badge.ellipsis"
                 )
@@ -1332,7 +1319,7 @@ private struct AppAndSystemCacheCard: View {
                 CacheAggregatePill(
                     title: "Navigateurs",
                     subtitle: "Safari, Chrome, Arc",
-                    value: isScanning && snapshot.browsersSizeBytes == 0 ? "Scan..." : snapshot.formattedBrowsersTotal,
+                    value: isScanning && snapshot.browsersSizeBytes == 0 ? String(localized: "Scan...") : snapshot.formattedBrowsersTotal,
                     gradientColors: [MoraxTheme.electricCyan, MoraxTheme.electricBlue],
                     icon: "globe"
                 )
@@ -1340,7 +1327,7 @@ private struct AppAndSystemCacheCard: View {
                 CacheAggregatePill(
                     title: "Système macOS",
                     subtitle: "Caches & Logs",
-                    value: isScanning && snapshot.systemSizeBytes == 0 ? "Scan..." : snapshot.formattedSystemTotal,
+                    value: isScanning && snapshot.systemSizeBytes == 0 ? String(localized: "Scan...") : snapshot.formattedSystemTotal,
                     gradientColors: [MoraxTheme.vividPurple, MoraxTheme.deepIndigo],
                     icon: "internaldrive"
                 )
@@ -1446,8 +1433,8 @@ private struct MultiSegmentCacheBar: View {
 
 // MARK: - Cache Aggregate Pill
 private struct CacheAggregatePill: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
     let value: String
     let gradientColors: [Color]
     let icon: String

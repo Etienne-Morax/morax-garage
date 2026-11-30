@@ -165,19 +165,25 @@ public final class VibeCodingBoostService: Sendable {
     ) -> String {
         var parts: [String] = []
         if simulatorTerminated {
-            parts.append("Simulateur éteint")
+            parts.append(String(localized: "Simulateur éteint"))
         }
         if gitFsmonitorsKilled > 0 {
-            parts.append("\(gitFsmonitorsKilled) git fsmonitor arrêté\(gitFsmonitorsKilled > 1 ? "s" : "")")
+            parts.append(gitFsmonitorsKilled > 1
+                ? String(localized: "\(gitFsmonitorsKilled) git fsmonitors arrêtés")
+                : String(localized: "\(gitFsmonitorsKilled) git fsmonitor arrêté"))
         }
         if oldClaudeKilled > 0 {
-            parts.append("\(oldClaudeKilled) process Claude CLI (>10h) purgé\(oldClaudeKilled > 1 ? "s" : "")")
+            parts.append(oldClaudeKilled > 1
+                ? String(localized: "\(oldClaudeKilled) process Claude CLI (>10h) purgés")
+                : String(localized: "\(oldClaudeKilled) process Claude CLI (>10h) purgé"))
         }
         if orphanMcpKilled > 0 {
-            parts.append("\(orphanMcpKilled) MCP orphelin\(orphanMcpKilled > 1 ? "s" : "") nettoyé\(orphanMcpKilled > 1 ? "s" : "")")
+            parts.append(orphanMcpKilled > 1
+                ? String(localized: "\(orphanMcpKilled) MCP orphelins nettoyés")
+                : String(localized: "\(orphanMcpKilled) MCP orphelin nettoyé"))
         }
         return parts.isEmpty
-            ? "Système déjà optimal : aucun processus résiduel."
+            ? String(localized: "Système déjà optimal : aucun processus résiduel.")
             : parts.joined(separator: ", ") + "."
     }
 

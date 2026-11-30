@@ -105,8 +105,8 @@ public enum SimctlError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .unexpectedOutput: return "Réponse inattendue de simctl."
-        case .commandFailed(let message): return message.isEmpty ? "simctl a échoué." : message
+        case .unexpectedOutput: return String(localized: "Réponse inattendue de simctl.")
+        case .commandFailed(let message): return message.isEmpty ? String(localized: "simctl a échoué.") : message
         }
     }
 }
@@ -246,8 +246,8 @@ enum PipedCommand {
 
         var errorDescription: String? {
             switch self {
-            case .launchFailed(let reason): return "Lancement impossible : \(reason)"
-            case .timedOut: return "Délai dépassé."
+            case .launchFailed(let reason): return String(localized: "Lancement impossible : \(reason)")
+            case .timedOut: return String(localized: "Délai dépassé.")
             }
         }
     }

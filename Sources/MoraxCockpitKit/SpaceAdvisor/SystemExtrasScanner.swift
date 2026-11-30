@@ -34,13 +34,13 @@ public struct SystemExtrasScanner: Sendable {
             if size >= minimumBytes {
                 results.append(SpaceSuggestion(
                     id: "extras_ios_backups",
-                    title: "Sauvegardes iOS / iPadOS locales",
+                    title: String(localized: "Sauvegardes iOS / iPadOS locales"),
                     subtitle: mobileSyncBackup.path,
                     source: .systemExtras,
                     sizeBytes: size,
                     itemCount: immediateChildCount(at: mobileSyncBackup),
                     riskTier: .destructive,
-                    riskReason: "Sauvegardes locales d'appareils iOS/iPadOS — vérifiez dans le Finder ou Réglages iPhone avant suppression.",
+                    riskReason: String(localized: "Sauvegardes locales d'appareils iOS/iPadOS — vérifiez dans le Finder ou Réglages iPhone avant suppression."),
                     urls: [mobileSyncBackup],
                     actionKind: .revealInFinder,
                     lastModifiedDate: modificationDate(of: mobileSyncBackup)
@@ -56,13 +56,13 @@ public struct SystemExtrasScanner: Sendable {
             if size >= minimumBytes && canTrashSafely(simCaches) {
                 results.append(SpaceSuggestion(
                     id: "extras_xcode_sim_caches",
-                    title: "Caches Simulateurs Xcode",
+                    title: String(localized: "Caches Simulateurs Xcode"),
                     subtitle: simCaches.path,
                     source: .systemExtras,
                     sizeBytes: size,
                     itemCount: immediateChildCount(at: simCaches),
                     riskTier: .safe,
-                    riskReason: "Caches dyld et images temporaires des simulateurs Xcode — recréés automatiquement au besoin.",
+                    riskReason: String(localized: "Caches dyld et images temporaires des simulateurs Xcode — recréés automatiquement au besoin."),
                     urls: [simCaches],
                     actionKind: .trashURLs,
                     lastModifiedDate: modificationDate(of: simCaches)
@@ -88,7 +88,7 @@ public struct SystemExtrasScanner: Sendable {
                         sizeBytes: size,
                         itemCount: immediateChildCount(at: url),
                         riskTier: .rebuildCost,
-                        riskReason: "Symboles de débogage pour anciens appareils — re-téléchargés automatiquement par Xcode si l'appareil est reconnecté.",
+                        riskReason: String(localized: "Symboles de débogage pour anciens appareils — re-téléchargés automatiquement par Xcode si l'appareil est reconnecté."),
                         urls: [url],
                         actionKind: .trashURLs,
                         lastModifiedDate: modificationDate(of: url)
@@ -105,13 +105,13 @@ public struct SystemExtrasScanner: Sendable {
             if size >= minimumBytes {
                 results.append(SpaceSuggestion(
                     id: "extras_xcode_archives",
-                    title: "Archives Xcode (.xcarchive)",
+                    title: String(localized: "Archives Xcode (.xcarchive)"),
                     subtitle: xcodeArchives.path,
                     source: .systemExtras,
                     sizeBytes: size,
                     itemCount: immediateChildCount(at: xcodeArchives),
                     riskTier: .destructive,
-                    riskReason: "Archives d'applications publiées et dSYMs — à trier ou supprimer manuellement depuis Xcode Organizer ou le Finder.",
+                    riskReason: String(localized: "Archives d'applications publiées et dSYMs — à trier ou supprimer manuellement depuis Xcode Organizer ou le Finder."),
                     urls: [xcodeArchives],
                     actionKind: .revealInFinder,
                     lastModifiedDate: modificationDate(of: xcodeArchives)
@@ -123,19 +123,19 @@ public struct SystemExtrasScanner: Sendable {
         let containerDiskCandidates: [(id: String, title: String, relPaths: [String], reason: String)] = [
             (
                 "extras_docker_raw",
-                "Image disque Docker (Docker.raw)",
+                String(localized: "Image disque Docker (Docker.raw)"),
                 ["Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"],
-                "Image virtuelle contenant vos images et volumes Docker — utilisez `docker system prune` ou Docker Desktop pour réduire sa taille."
+                String(localized: "Image virtuelle contenant vos images et volumes Docker — utilisez `docker system prune` ou Docker Desktop pour réduire sa taille.")
             ),
             (
                 "extras_orbstack_disk",
-                "Image disque OrbStack (data.img)",
+                String(localized: "Image disque OrbStack (data.img)"),
                 [
                     "OrbStack/data/data.img",
                     ".orbstack/data/data.img",
                     "Library/Group Containers/HUAQ24HBR6.dev.orbstack/data/data.img"
                 ],
-                "Disque virtuel OrbStack — utilisez `docker system prune` ou les réglages OrbStack pour libérer les couches inutilisées."
+                String(localized: "Disque virtuel OrbStack — utilisez `docker system prune` ou les réglages OrbStack pour libérer les couches inutilisées.")
             )
         ]
         for candidate in containerDiskCandidates {
@@ -169,13 +169,13 @@ public struct SystemExtrasScanner: Sendable {
             if size >= minimumBytes {
                 results.append(SpaceSuggestion(
                     id: Self.trashSuggestionID,
-                    title: "Corbeille macOS non vidée",
+                    title: String(localized: "Corbeille macOS non vidée"),
                     subtitle: trashURL.path,
                     source: .systemExtras,
                     sizeBytes: size,
                     itemCount: immediateChildCount(at: trashURL),
                     riskTier: .destructive,
-                    riskReason: "Ces octets sont encore sur le disque. Vider la Corbeille les supprime définitivement : vérifiez son contenu dans le Finder avant, Morax y dépose aussi des éléments sensibles.",
+                    riskReason: String(localized: "Ces octets sont encore sur le disque. Vider la Corbeille les supprime définitivement : vérifiez son contenu dans le Finder avant, Morax y dépose aussi des éléments sensibles."),
                     urls: [trashURL],
                     actionKind: .revealInFinder,
                     lastModifiedDate: modificationDate(of: trashURL)
@@ -219,8 +219,8 @@ public struct SystemExtrasScanner: Sendable {
                 itemCount: item.itemCount,
                 riskTier: .destructive,
                 riskReason: isTrash
-                    ? "Vider la Corbeille supprime définitivement son contenu : vérifiez-le dans le Finder avant."
-                    : "Données peut-être orphelines : vérifiez qu'aucun outil ni service ne s'en sert avant de supprimer.",
+                    ? String(localized: "Vider la Corbeille supprime définitivement son contenu : vérifiez-le dans le Finder avant.")
+                    : String(localized: "Données peut-être orphelines : vérifiez qu'aucun outil ni service ne s'en sert avant de supprimer."),
                 impactScore: item.impactScore,
                 urls: item.urls,
                 actionKind: item.actionKind,
@@ -273,14 +273,14 @@ public struct SystemExtrasScanner: Sendable {
                 let normalizedKey = "\(parent.label)_\(folderName.lowercased())"
                 orphans.append(SpaceSuggestion(
                     id: "\(Self.orphanSuggestionIDPrefix)\(normalizedKey)",
-                    title: "Données orphelines : \(folderName)",
+                    title: String(localized: "Données orphelines : \(folderName)"),
                     subtitle: "\(parent.label) • \(entry.path)",
                     source: .systemExtras,
                     sizeBytes: size,
                     itemCount: 1,
                     // A guess, not a fact: it must never ride along with the rebuildable items.
                     riskTier: .destructive,
-                    riskReason: "Aucune application installée ni outil connu pour « \(folderName) ». Ce n'est qu'une supposition : vérifiez qu'aucun service ne s'en sert avant de supprimer.",
+                    riskReason: String(localized: "Aucune application installée ni outil connu pour « \(folderName) ». Ce n'est qu'une supposition : vérifiez qu'aucun service ne s'en sert avant de supprimer."),
                     urls: [entry],
                     actionKind: .trashURLs,
                     lastModifiedDate: values?.contentModificationDate

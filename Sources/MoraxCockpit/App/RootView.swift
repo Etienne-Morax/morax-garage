@@ -18,7 +18,27 @@ public enum GarageNavigationItem: String, CaseIterable, Identifiable {
     case demo = "Mode Démo & Guide"
     
     public var id: String { rawValue }
-    
+
+    /// Sidebar label. `rawValue` stays the stable identifier (compared by the demo guide).
+    public var displayName: String {
+        switch self {
+        case .dashboard: return String(localized: "Dashboard")
+        case .photoSync: return String(localized: "Sync Photos")
+        case .spaceAdvisor: return String(localized: "Gain d'espace")
+        case .storageMap: return String(localized: "Storage Map")
+        case .cleanup: return String(localized: "Cleanup & Cache")
+        case .aiModels: return String(localized: "Modèles IA")
+        case .apps: return String(localized: "Applications")
+        case .audit: return String(localized: "Persistence Audit")
+        case .environment: return String(localized: "Environment")
+        case .settings: return String(localized: "Réglages")
+        case .permissions: return String(localized: "Permissions")
+        case .terminal: return String(localized: "Mole Terminal")
+        case .brew: return String(localized: "Homebrew")
+        case .demo: return String(localized: "Mode Démo & Guide")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .dashboard: return "gauge.with.needle.fill"
@@ -87,26 +107,27 @@ public struct RootView: View {
     /// Off on a Mac where Photo Sync was never set up (AppSettings saves the first value).
     @AppStorage(AppSettings.photoSyncEnabledKey) private var photoSyncEnabled: Bool = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var isShowingOnboarding = OnboardingStore().shouldShow
     
     private let navSections: [GarageNavSection] = [
         GarageNavSection(
             id: "overview",
-            title: "VUE D'ENSEMBLE",
+            title: String(localized: "VUE D'ENSEMBLE"),
             items: [.dashboard]
         ),
         GarageNavSection(
             id: "client_projects",
-            title: "PROJETS CLIENTS",
+            title: String(localized: "PROJETS CLIENTS"),
             items: [.photoSync]
         ),
         GarageNavSection(
             id: "storage",
-            title: "ESPACE & NETTOYAGE",
+            title: String(localized: "ESPACE & NETTOYAGE"),
             items: [.spaceAdvisor, .storageMap, .cleanup, .aiModels]
         ),
         GarageNavSection(
             id: "apps_system",
-            title: "APPLICATIONS & SYSTÈME",
+            title: String(localized: "APPLICATIONS & SYSTÈME"),
             items: [.apps, .audit, .environment]
         )
     ]
@@ -206,7 +227,7 @@ public struct RootView: View {
                     FullDiskAccessObserver { hasFullDiskAccess, _ in
                         CleanMyMacSettingsRow(
                             isSelected: isSettingsSelected,
-                            badgeText: hasFullDiskAccess ? nil : "VÉRIF",
+                            badgeText: hasFullDiskAccess ? nil : String(localized: "VÉRIF"),
                             badgeColor: MoraxTheme.warningAmber
                         ) {
                             navigateTo(item: .settings)
@@ -232,7 +253,7 @@ public struct RootView: View {
                         
                         Picker("", selection: $appearanceMode) {
                             ForEach(AppAppearanceMode.allCases) { mode in
-                                Text(mode.rawValue).tag(mode)
+                                Text(mode.displayName).tag(mode)
                             }
                         }
                         .pickerStyle(.segmented)
@@ -292,6 +313,16 @@ public struct RootView: View {
             } else {
                 AppSettings.shared.applyAppearanceMode()
             }
+        }
+        .sheet(isPresented: $isShowingOnboarding) {
+            OnboardingView {
+                OnboardingStore().markCompleted()
+                isShowingOnboarding = false
+            }
+            .interactiveDismissDisabled()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .moraxShowOnboarding)) { _ in
+            isShowingOnboarding = true
         }
         .navigationTitle("Morax Garage")
         .modifier(HiddenWindowTitle())
@@ -386,7 +417,7 @@ private struct CleanMyMacNavRow: View {
     @Environment(\.colorScheme) private var colorScheme
     private var isLight: Bool { colorScheme == .light }
     
-    private func settingsTitle(_ text: String) -> some View {
+    private func settingsTitle(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.system(size: 13, weight: isSelected ? .bold : .semibold, design: .rounded))
             .foregroundStyle(MoraxTheme.textPrimary)
@@ -394,7 +425,7 @@ private struct CleanMyMacNavRow: View {
             .fixedSize()
     }
 
-    private func settingsSubtitle(_ text: String) -> some View {
+    private func settingsSubtitle(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.system(size: 9))
             .foregroundStyle(MoraxTheme.textSecondary)
@@ -427,7 +458,7 @@ private struct CleanMyMacNavRow: View {
                 }
                 
                 // Label
-                Text(item.rawValue)
+                Text(item.displayName)
                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -480,7 +511,7 @@ private struct CleanMyMacSettingsRow: View {
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
     
-    private func settingsTitle(_ text: String) -> some View {
+    private func settingsTitle(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.system(size: 13, weight: isSelected ? .bold : .semibold, design: .rounded))
             .foregroundStyle(MoraxTheme.textPrimary)
@@ -488,7 +519,7 @@ private struct CleanMyMacSettingsRow: View {
             .fixedSize()
     }
 
-    private func settingsSubtitle(_ text: String) -> some View {
+    private func settingsSubtitle(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.system(size: 9))
             .foregroundStyle(MoraxTheme.textSecondary)

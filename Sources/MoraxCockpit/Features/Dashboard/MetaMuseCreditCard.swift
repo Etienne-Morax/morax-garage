@@ -68,7 +68,7 @@ public struct MetaMuseCreditCard: View {
                         .overlay(Circle().stroke(MoraxTheme.border.opacity(0.8), lineWidth: 0.75))
                 }
                 .buttonStyle(.plain)
-                .help("Ouvrir la page Usage Meta (% d'abonnement)")
+                .help("Ouvrir la page Usage Meta (pourcentage de l'abonnement)")
             }
 
             // Gauge
@@ -117,8 +117,8 @@ public struct MetaMuseCreditCard: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(hasValue
-            ? "Muse Code : \(MetaMuseManualQuota.formatted(manualPercent)) utilisés"
-            : "Muse Code : pourcentage non renseigné"))
+            ? String(localized: "Muse Code : \(MetaMuseManualQuota.formatted(manualPercent)) utilisés")
+            : String(localized: "Muse Code : pourcentage non renseigné")))
     }
 
     private func openInBrowser() {

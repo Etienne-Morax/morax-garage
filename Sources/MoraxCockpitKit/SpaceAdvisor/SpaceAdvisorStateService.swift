@@ -284,7 +284,7 @@ public final class SpaceAdvisorStateService {
                     summary: "\(formatted) (\(summary.itemCount))"
                 )
             } else if cleanupState.isScanning {
-                domainStatuses[.cleanup] = .scanning(progress: "Scan en cours…")
+                domainStatuses[.cleanup] = .scanning(progress: String(localized: "Scan en cours…"))
             } else {
                 domainStatuses[.cleanup] = .idle
             }
@@ -292,7 +292,7 @@ public final class SpaceAdvisorStateService {
 
         if !(domainStatuses[.storageMap]?.isScanning ?? false) {
             if storageMapState.isScanning {
-                domainStatuses[.storageMap] = .scanning(progress: "Analyse du disque…")
+                domainStatuses[.storageMap] = .scanning(progress: String(localized: "Analyse du disque…"))
             } else if let date = storageMapState.lastScanDate, let root = storageMapState.rootNode {
                 domainStatuses[.storageMap] = .completed(
                     date: date,
@@ -305,12 +305,12 @@ public final class SpaceAdvisorStateService {
 
         if !(domainStatuses[.aiModels]?.isScanning ?? false) {
             if aiModelsState.isScanning {
-                domainStatuses[.aiModels] = .scanning(progress: "Scan modèles…")
+                domainStatuses[.aiModels] = .scanning(progress: String(localized: "Scan modèles…"))
             } else if let date = aiModelsState.lastScanDate {
                 let formatted = ByteCountFormatter.string(fromByteCount: aiModelsState.totalBytes, countStyle: .file)
                 domainStatuses[.aiModels] = .completed(
                     date: date,
-                    summary: "\(aiModelsState.models.count) modèle(s) • \(formatted)"
+                    summary: String(localized: "\(aiModelsState.models.count) modèle(s) • \(formatted)")
                 )
             } else {
                 domainStatuses[.aiModels] = .idle
@@ -319,11 +319,11 @@ public final class SpaceAdvisorStateService {
 
         if !(domainStatuses[.apps]?.isScanning ?? false) {
             if appsState.isScanning {
-                domainStatuses[.apps] = .scanning(progress: "Inventaire apps…")
+                domainStatuses[.apps] = .scanning(progress: String(localized: "Inventaire apps…"))
             } else if let date = appsState.lastScanDate {
                 domainStatuses[.apps] = .completed(
                     date: date,
-                    summary: "\(appsState.apps.count) apps"
+                    summary: String(localized: "\(appsState.apps.count) apps")
                 )
             } else {
                 domainStatuses[.apps] = .idle
@@ -337,7 +337,7 @@ public final class SpaceAdvisorStateService {
                 let formatted = ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
                 domainStatuses[.extras] = .completed(
                     date: date,
-                    summary: "\(extrasItems.count) cible(s) • \(formatted)"
+                    summary: String(localized: "\(extrasItems.count) cible(s) • \(formatted)")
                 )
             } else {
                 domainStatuses[.extras] = .idle
@@ -437,7 +437,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func runCleanupDomain() async {
-        domainStatuses[.cleanup] = .scanning(progress: "Préparation…")
+        domainStatuses[.cleanup] = .scanning(progress: String(localized: "Préparation…"))
         let snapshots = await cleanupState.scanAllConcreteScanners { [weak self] progress in
             Task { @MainActor in
                 guard let self, self.isScanning else { return }
@@ -451,7 +451,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func runAIModelsDomain() async {
-        domainStatuses[.aiModels] = .scanning(progress: "Recherche des modèles…")
+        domainStatuses[.aiModels] = .scanning(progress: String(localized: "Recherche des modèles…"))
         await aiModelsState.scan(force: true)
         guard !Task.isCancelled else { return }
         domainStatuses[.aiModels] = .idle
@@ -459,7 +459,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func runAppsDomain() async {
-        domainStatuses[.apps] = .scanning(progress: "Inventaire des apps…")
+        domainStatuses[.apps] = .scanning(progress: String(localized: "Inventaire des apps…"))
         await appsState.loadApps(force: true)
         guard !Task.isCancelled else { return }
         domainStatuses[.apps] = .idle
@@ -467,7 +467,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func runExtrasDomain() async {
-        domainStatuses[.extras] = .scanning(progress: "Xcode, iOS, agents IA, Docker, doublons…")
+        domainStatuses[.extras] = .scanning(progress: String(localized: "Xcode, iOS, agents IA, Docker, doublons…"))
         let installedApps = appsState.apps
         let existingRoot = storageMapState.rootNode
         let aiDevScanner = self.aiDevScanner
@@ -499,7 +499,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func runStorageMapDomain() async {
-        domainStatuses[.storageMap] = .scanning(progress: "Analyse du disque…")
+        domainStatuses[.storageMap] = .scanning(progress: String(localized: "Analyse du disque…"))
         await storageMapState.scanAndWait()
         guard !Task.isCancelled else { return }
         if let err = storageMapState.lastErrorMessage {
@@ -507,7 +507,7 @@ public final class SpaceAdvisorStateService {
         } else {
             trashedURLs.removeAll()
             if let rootNode = storageMapState.rootNode {
-                domainStatuses[.storageMap] = .scanning(progress: "Recherche de doublons SHA-256…")
+                domainStatuses[.storageMap] = .scanning(progress: String(localized: "Recherche de doublons SHA-256…"))
                 let scannedDuplicates = await Task.detached(priority: .userInitiated) {
                     DuplicateFileScanner().scan(storageRoot: rootNode)
                 }.value
@@ -699,7 +699,7 @@ public final class SpaceAdvisorStateService {
     }
 
     private func failTrash(_ error: Error) {
-        lastTrashErrorMessage = "Aucun élément déplacé vers la Corbeille : \(error.localizedDescription)"
+        lastTrashErrorMessage = String(localized: "Aucun élément déplacé vers la Corbeille : \(error.localizedDescription)")
         isTrashing = false
     }
 }

@@ -180,7 +180,7 @@ public struct SystemMemoryMetrics: Sendable, Equatable, Codable {
     }
     
     /// État sentinelle en cas d'indisponibilité de la source
-    public static func unknown(reason: String = "Source indisponible") -> SystemMemoryMetrics {
+    public static func unknown(reason: String = String(localized: "Source indisponible")) -> SystemMemoryMetrics {
         SystemMemoryMetrics(
             timestamp: Date(),
             source: "UNKNOWN",

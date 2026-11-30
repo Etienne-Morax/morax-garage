@@ -69,20 +69,20 @@ public final class ClaudeSpacePurgeService: Sendable {
         let workingDirectories = await environment.workingDirectories.workingDirectories()
         let executables = await environment.workingDirectories.executablePaths()
 
-        progress("Recherche des worktrees Claude et des projets…")
+        progress(String(localized: "Recherche des worktrees Claude et des projets…"))
         let artifacts = await artifactDeletions(workingDirectories: workingDirectories, now: now)
-        progress("Recherche des anciennes versions et des builds…")
+        progress(String(localized: "Recherche des anciennes versions et des builds…"))
         let files = await Blocking.run { [environment] in
             Self.fileDeletions(in: environment, executables: executables, now: now)
         }
-        progress("Recherche des caches…")
+        progress(String(localized: "Recherche des caches…"))
         let caches = await Blocking.run { [environment] in
             Self.cacheDeletions(in: environment, executables: executables, now: now)
         }
-        progress("Mesure de l'espace occupé…")
+        progress(String(localized: "Mesure de l'espace occupé…"))
         let deletions = artifacts.deletions + files + caches.deletions
         let sizes = await environment.diskUsage.allocatedBytes(of: deletions.map(\.url))
-        progress("Inventaire des simulateurs…")
+        progress(String(localized: "Inventaire des simulateurs…"))
         let simulators = await simulatorTargets()
 
         let deletionTargets = deletions.compactMap { deletion -> ClaudePurgeTarget? in
@@ -140,7 +140,7 @@ public final class ClaudeSpacePurgeService: Sendable {
         let hosts = await Blocking.run { [self] in artifactHosts() }
         guard !hosts.isEmpty else { return ([], []) }
         guard let workingDirectories else {
-            return ([], [ClaudePurgeSkip(label: "Worktrees et projets", reason: "Processus en cours illisibles : aucun dossier de build n'est touché.")])
+            return ([], [ClaudePurgeSkip(label: String(localized: "Worktrees et projets"), reason: String(localized: "Processus en cours illisibles : aucun dossier de build n'est touché."))])
         }
 
         let scans = await scanArtifacts(of: hosts)
@@ -149,7 +149,7 @@ public final class ClaudeSpacePurgeService: Sendable {
         var skips: [ClaudePurgeSkip] = []
         for (host, artifacts) in scans where !artifacts.isEmpty {
             if WorkingDirectoryUse.isInUse(FilePaths.canonical(host.url), workingDirectories: workingDirectories) {
-                skips.append(ClaudePurgeSkip(label: host.displayName, reason: "Une session ou un processus y travaille en ce moment."))
+                skips.append(ClaudePurgeSkip(label: host.displayName, reason: String(localized: "Une session ou un processus y travaille en ce moment.")))
                 continue
             }
             let isRecent = Self.isRecentlyActive(host, since: recentCutoff, transcripts: environment.claudeProjectsDirectory)
@@ -157,7 +157,7 @@ public final class ClaudeSpacePurgeService: Sendable {
             for artifact in artifacts {
                 let label = "\(host.displayName) · \(artifact.relativePath)"
                 if BuildArtifactFinder.holdsReleaseArchive(artifact.url) {
-                    skips.append(ClaudePurgeSkip(label: label, reason: "Contient une archive Xcode ou un .ipa : laissé en place."))
+                    skips.append(ClaudePurgeSkip(label: label, reason: String(localized: "Contient une archive Xcode ou un .ipa : laissé en place.")))
                     continue
                 }
                 deletions.append(PendingDeletion(category: category, url: artifact.url, root: host.url, label: label))
@@ -256,9 +256,9 @@ public final class ClaudeSpacePurgeService: Sendable {
         var targets: [ClaudePurgeTarget] = []
         var skips: [ClaudePurgeSkip] = []
         for device in devices where device.isAvailable && device.dataSizeBytes >= Self.simulatorMinimumBytes {
-            let label = "Simulateur \(device.name)"
+            let label = String(localized: "Simulateur \(device.name)")
             if device.isBooted {
-                skips.append(ClaudePurgeSkip(label: label, reason: "Allumé : éteignez-le pour le remettre à zéro."))
+                skips.append(ClaudePurgeSkip(label: label, reason: String(localized: "Allumé : éteignez-le pour le remettre à zéro.")))
             } else {
                 targets.append(ClaudePurgeTarget(category: .simulators, action: .eraseSimulator(udid: device.udid), label: label, sizeBytes: device.dataSizeBytes))
             }
@@ -268,7 +268,7 @@ public final class ClaudeSpacePurgeService: Sendable {
             targets.append(ClaudePurgeTarget(
                 category: .simulators,
                 action: .deleteUnavailableSimulators,
-                label: "Simulateurs sans runtime (\(unavailable.count))",
+                label: String(localized: "Simulateurs sans runtime (\(unavailable.count))"),
                 sizeBytes: unavailable.reduce(0) { $0 + $1.dataSizeBytes }
             ))
         }
@@ -288,7 +288,7 @@ public final class ClaudeSpacePurgeService: Sendable {
             executables: await environment.workingDirectories.executablePaths()
         )
         guard !plan.isExpired(at: context.now) else {
-            let failure = ClaudePurgeFailure(label: "Analyse", message: "Analyse trop ancienne : relancez-la avant de supprimer.")
+            let failure = ClaudePurgeFailure(label: String(localized: "Analyse"), message: String(localized: "Analyse trop ancienne : relancez-la avant de supprimer."))
             return ClaudePurgeResult(freedBytes: 0, removedCount: 0, failures: [failure], volumeGainBytes: nil)
         }
 
@@ -298,7 +298,7 @@ public final class ClaudeSpacePurgeService: Sendable {
         var removedCount = 0
         var failures: [ClaudePurgeFailure] = []
         for target in selected {
-            progress("Suppression : \(target.label)")
+            progress(String(localized: "Suppression : \(target.label)"))
             do {
                 try await revalidate(target, context: &context)
                 try await perform(target)
@@ -333,9 +333,9 @@ public final class ClaudeSpacePurgeService: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .inUse: return "Utilisé par un processus : laissé en place."
-            case .processesUnreadable: return "Processus en cours illisibles : laissé en place."
-            case .changedSincePlan: return "A changé depuis l'analyse : laissé en place."
+            case .inUse: return String(localized: "Utilisé par un processus : laissé en place.")
+            case .processesUnreadable: return String(localized: "Processus en cours illisibles : laissé en place.")
+            case .changedSincePlan: return String(localized: "A changé depuis l'analyse : laissé en place.")
             case .refused(let reason): return reason
             }
         }

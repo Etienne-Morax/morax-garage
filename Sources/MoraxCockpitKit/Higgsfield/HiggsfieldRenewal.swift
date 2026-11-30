@@ -52,7 +52,7 @@ public struct HiggsfieldRenewal: Sendable, Equatable {
     }
 
     public var countdownLabel: String {
-        daysRemaining < 0 ? "date dépassée" : Self.countdown(days: daysRemaining)
+        daysRemaining < 0 ? String(localized: "date dépassée") : Self.countdown(days: daysRemaining)
     }
 
     public var monthlyResetCountdownLabel: String {
@@ -64,15 +64,14 @@ public struct HiggsfieldRenewal: Sendable, Equatable {
     }
 
     public var accessibilityLabel: String {
-        "renouvellement le \(dateLabel), \(countdownLabel), "
-            + "prochaine recharge mensuelle le \(monthlyResetDateLabel), \(monthlyResetCountdownLabel)"
+        String(localized: "renouvellement le \(dateLabel), \(countdownLabel), prochaine recharge mensuelle le \(monthlyResetDateLabel), \(monthlyResetCountdownLabel)")
     }
 
     private static func countdown(days: Int) -> String {
         switch days {
-        case 0: return "aujourd’hui"
-        case 1: return "demain"
-        default: return "dans \(days) j"
+        case 0: return String(localized: "aujourd’hui")
+        case 1: return String(localized: "demain")
+        default: return String(localized: "dans \(days) j")
         }
     }
 
@@ -119,7 +118,8 @@ public struct HiggsfieldRenewal: Sendable, Equatable {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "fr_FR")
+        // The calendar carries the locale, so tests can pin one; the app uses the Mac's.
+        formatter.locale = calendar.locale ?? .current
         formatter.setLocalizedDateFormatFromTemplate(template)
         return formatter
     }

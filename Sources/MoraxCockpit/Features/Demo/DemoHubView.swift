@@ -9,6 +9,15 @@ public enum DemoTabSection: String, CaseIterable, Identifiable {
     
     public var id: String { rawValue }
     
+    public var displayName: String {
+        switch self {
+        case .pageGuides: return String(localized: "Guide des Pages")
+        case .scenarios: return String(localized: "Scénarios Pratiques")
+        case .safety: return String(localized: "Règles de Sécurité")
+        case .faq: return String(localized: "FAQ & Astuces")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .pageGuides: return "book.pages"
@@ -115,7 +124,7 @@ public struct DemoHubView: View {
                         HStack(spacing: 6) {
                             Image(systemName: section.iconName)
                                 .font(.system(size: 12, weight: activeSection == section ? .bold : .medium))
-                            Text(section.rawValue)
+                            Text(section.displayName)
                                 .font(.system(size: 12, weight: activeSection == section ? .bold : .medium))
                         }
                         .padding(.horizontal, 10)

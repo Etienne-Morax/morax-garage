@@ -217,7 +217,7 @@ Autre répertoire : `~/Library/Application Support/Morax Garage/bin` (avec une e
 |---|---|
 | Notifications utilisateur (`UNUserNotificationCenter`) | **absent** |
 | Notifications internes | `NotificationCenter` : `.moraxReopenMainWindow`, `.moraxNavigateToTab` (`MoraxCockpitApp.swift:5-8`) |
-| Auto-update (Sparkle ou autre) | **absent** ; `UpdateService` est un stub qui fait patienter 700 ms (`UpdateService.swift:97-100`) |
+| Auto-update (Sparkle ou autre) | Sparkle 2 dans l'app principale (`App/AppUpdater.swift`, règles dans `SparkleUpdatePolicy`), actif quand le bundle porte `SUPublicEDKey` ; sinon `UpdateService` vérifie la dernière release GitHub. Voir `docs/DISTRIBUTION.md` §7 |
 | Logs | `os.Logger` avec les sous-systèmes `com.morax.cockpit` (Telemetry, ProcessRunner, Lifecycle ; `TelemetryLogger.swift:5-7`) et `com.morax.garage` (TelemetryHistory ; `TelemetryHistoryStore.swift:138`), plus `operations.log` |
 | Crash reporting / MetricKit | **absent** |
 

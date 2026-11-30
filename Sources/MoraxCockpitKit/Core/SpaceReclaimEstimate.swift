@@ -19,16 +19,16 @@ public struct SpaceReclaimEstimate: Equatable, Sendable {
 
     /// Dashboard and menu bar button text.
     public var buttonTitle: String {
-        totalBytes > 0 ? "Libérer ≈ \(Self.formatted(totalBytes))" : "Libérer l'espace"
+        totalBytes > 0 ? String(localized: "Libérer ≈ \(Self.formatted(totalBytes))") : String(localized: "Libérer l'espace")
     }
 
     /// Where the amount comes from; the Claude builds and caches are measured on click.
     public var breakdown: String {
         var parts: [String] = []
-        if moraxTrashBytes > 0 { parts.append("Corbeille Morax \(Self.formatted(moraxTrashBytes))") }
-        if safeToTrashBytes > 0 { parts.append("Gain d'espace sûr \(Self.formatted(safeToTrashBytes))") }
-        let known = parts.isEmpty ? "Rien de connu à libérer" : parts.joined(separator: " · ")
-        return "\(known). Builds, caches et restes de sessions Claude mesurés à l'ouverture."
+        if moraxTrashBytes > 0 { parts.append(String(localized: "Corbeille Morax \(Self.formatted(moraxTrashBytes))")) }
+        if safeToTrashBytes > 0 { parts.append(String(localized: "Gain d'espace sûr \(Self.formatted(safeToTrashBytes))")) }
+        let known = parts.isEmpty ? String(localized: "Rien de connu à libérer") : parts.joined(separator: " · ")
+        return String(localized: "\(known). Builds, caches et restes de sessions Claude mesurés à l'ouverture.")
     }
 
     public static func formatted(_ bytes: Int64) -> String {
@@ -48,8 +48,8 @@ extension ClaudePurgeResult {
     /// and otherwise says the figure is the deleted size, not freed space.
     public var gainLine: String {
         if let gain = volumeGainBytes, gain > 0 {
-            return "\(SpaceReclaimEstimate.formatted(gain)) libérés (mesuré sur le disque)"
+            return String(localized: "\(SpaceReclaimEstimate.formatted(gain)) libérés (mesuré sur le disque)")
         }
-        return "\(SpaceReclaimEstimate.formatted(freedBytes)) supprimés"
+        return String(localized: "\(SpaceReclaimEstimate.formatted(freedBytes)) supprimés")
     }
 }

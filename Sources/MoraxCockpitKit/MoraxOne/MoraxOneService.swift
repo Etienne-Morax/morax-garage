@@ -262,7 +262,7 @@ public final class MoraxOneService {
             state = .connected(email: newSession.email)
             if !isSaved {
                 TelemetryLogger.moraxOne.error("Morax One session could not be saved to the keychain")
-                connectionMessage = "Le trousseau n'a pas gardé la session : la liaison durera jusqu'à la fermeture de Garage."
+                connectionMessage = String(localized: "Le trousseau n'a pas gardé la session : la liaison durera jusqu'à la fermeture de Garage.")
             }
         case .refused:
             throw MoraxOneAuthorizationError.exchangeRefused
@@ -358,11 +358,11 @@ public final class MoraxOneService {
         if let webError = error as? ASWebAuthenticationSessionError, webError.code == .canceledLogin { return nil }
         switch error as? MoraxOneAuthorizationError {
         case .unreachable:
-            return "Morax One ne répond pas pour l'instant. La liaison reste possible plus tard."
+            return String(localized: "Morax One ne répond pas pour l'instant. La liaison reste possible plus tard.")
         case .denied:
-            return "Morax One n'a pas accordé l'accès à Garage."
+            return String(localized: "Morax One n'a pas accordé l'accès à Garage.")
         default:
-            return "La liaison avec Morax One n'a pas abouti."
+            return String(localized: "La liaison avec Morax One n'a pas abouti.")
         }
     }
 }

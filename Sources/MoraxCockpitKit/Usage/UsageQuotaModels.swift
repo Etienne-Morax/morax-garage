@@ -188,26 +188,26 @@ public extension QuotaWindow {
         }
         guard let resetsAt else { return "—" }
         let delta = resetsAt.timeIntervalSince(now)
-        if delta <= 0 { return "attendu" }
+        if delta <= 0 { return String(localized: "attendu") }
         let seconds = max(0, delta)
         let minutes = Int(round(seconds / 60.0))
-        if minutes < 60 { return "in \(minutes) min" }
+        if minutes < 60 { return String(localized: "in \(minutes) min") }
         let hours = Int(round(Double(minutes) / 60.0))
-        if hours < 48 { return "in \(hours) h" }
+        if hours < 48 { return String(localized: "in \(hours) h") }
         let days = Int(round(Double(hours) / 24.0))
-        return "in \(days) j"
+        return String(localized: "in \(days) j")
     }
 
     var displayResetAtLabel: String {
         if !resetAtLabel.isEmpty { return resetAtLabel }
-        guard let resetsAt else { return "heure inconnue" }
+        guard let resetsAt else { return String(localized: "heure inconnue") }
         return Self.resetDateFormatter.string(from: resetsAt)
     }
 
     private static let resetDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMM, HH:mm"
+        formatter.locale = .current
+        formatter.setLocalizedDateFormatFromTemplate("dMMMHHmm")
         return formatter
     }()
 }
@@ -215,10 +215,10 @@ public extension QuotaWindow {
 private enum LocalUsageDateLabel {
     static func relative(from date: Date, to now: Date) -> String {
         let seconds = max(0, now.timeIntervalSince(date))
-        if seconds < 60 { return "à l’instant" }
-        if seconds < 3_600 { return "relevé il y a \(Int(seconds / 60)) min" }
-        if seconds < 86_400 { return "relevé il y a \(Int(seconds / 3_600)) h" }
-        return "relevé il y a \(Int(seconds / 86_400)) j"
+        if seconds < 60 { return String(localized: "à l’instant") }
+        if seconds < 3_600 { return String(localized: "relevé il y a \(Int(seconds / 60)) min") }
+        if seconds < 86_400 { return String(localized: "relevé il y a \(Int(seconds / 3_600)) h") }
+        return String(localized: "relevé il y a \(Int(seconds / 86_400)) j")
     }
 }
 
@@ -399,7 +399,7 @@ public struct MiniAICounterItem: Identifiable, Sendable, Equatable {
                 spendAmount: snapshot.credits,
                 spendCurrency: "CR",
                 tone: .warn,
-                resetLabel: "Périmé",
+                resetLabel: String(localized: "Périmé"),
                 planType: snapshot.formattedPlan,
                 isStale: true,
                 hasData: snapshot.credits != nil

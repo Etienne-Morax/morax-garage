@@ -62,7 +62,7 @@ public struct StorageMapInspectorView: View {
                                     .foregroundStyle(MoraxTheme.textPrimary)
                                     .lineLimit(2)
                                 
-                                Text(node.category.rawValue)
+                                Text(node.category.displayName)
                                     .font(.system(size: 10, weight: .semibold))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
@@ -132,7 +132,7 @@ public struct StorageMapInspectorView: View {
                                         Circle()
                                             .fill(item.category.color)
                                             .frame(width: 7, height: 7)
-                                        Text(item.category.rawValue)
+                                        Text(item.category.displayName)
                                             .font(.system(size: 10.5))
                                             .foregroundStyle(MoraxTheme.textPrimary)
                                             .lineLimit(1)
@@ -342,10 +342,10 @@ public struct StorageMapInspectorView: View {
     }
     
     private func accountingRow(
-        label: String,
+        label: LocalizedStringKey,
         bytes: Int64,
         color: Color,
-        note: String? = nil,
+        note: LocalizedStringKey? = nil,
         isBold: Bool = false
     ) -> some View {
         HStack(spacing: 6) {
@@ -417,7 +417,7 @@ public struct StorageMapInspectorView: View {
                         HStack(spacing: 4) {
                             Image(systemName: isShowingIssueList ? "chevron.down" : "chevron.right")
                                 .font(.system(size: 9, weight: .bold))
-                            Text(isShowingIssueList ? "Masquer la liste" : "Voir les chemins refusés")
+                            Text(isShowingIssueList ? String(localized: "Masquer la liste") : String(localized: "Voir les chemins refusés"))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(MoraxTheme.infoBlue)
@@ -517,17 +517,17 @@ public struct StorageMapInspectorView: View {
         
         switch (unreadable, unaccounted) {
         case let (count, .some(bytes)) where count > 0:
-            return "\(count) dossiers non lus — \(bytes) potentiellement non comptés"
+            return String(localized: "\(count) dossiers non lus — \(bytes) potentiellement non comptés")
         case let (count, .none) where count > 0:
-            return "\(count) dossiers non lus"
+            return String(localized: "\(count) dossiers non lus")
         case let (_, .some(bytes)):
-            return "\(bytes) potentiellement non comptés"
+            return String(localized: "\(bytes) potentiellement non comptés")
         default:
-            return "Scan incomplet"
+            return String(localized: "Scan incomplet")
         }
     }
     
-    private func metricRow(label: String, value: String, isBold: Bool) -> some View {
+    private func metricRow(label: LocalizedStringKey, value: String, isBold: Bool) -> some View {
         HStack {
             Text(label)
                 .font(.system(size: 11))
@@ -539,7 +539,7 @@ public struct StorageMapInspectorView: View {
         }
     }
     
-    private func badgeRow(label: String, badge: String, color: Color) -> some View {
+    private func badgeRow(label: LocalizedStringKey, badge: String, color: Color) -> some View {
         HStack {
             Text(label)
                 .font(.system(size: 11))

@@ -18,7 +18,7 @@ public struct DuplicateFileScanner: Sendable {
     /// an app's model files or a render a project references would all break if the
     /// "extra" copy went, so none of them is rebuildable.
     public static let duplicateTier: RiskTier = .destructive
-    public static let duplicateReason = "Fichiers identiques (SHA-256 vérifié), mais une application, un catalogue ou un projet peut pointer vers cette copie précise : à vérifier une par une."
+    public static var duplicateReason: String { String(localized: "Fichiers identiques (SHA-256 vérifié), mais une application, un catalogue ou un projet peut pointer vers cette copie précise : à vérifier une par une.") }
     static let suggestionIDPrefix = "dup_"
 
     /// Folders whose files belong to an installed tool, never a user's duplicates.
@@ -246,8 +246,8 @@ public struct DuplicateFileScanner: Sendable {
             let reclaimable = removable.reduce(Int64(0)) { $0 + $1.allocatedOrLogicalSize }
             suggestions.append(SpaceSuggestion(
                 id: "\(Self.suggestionIDPrefix)\(digest.prefix(16))",
-                title: "Doublon : \(kept.url.lastPathComponent)",
-                subtitle: "\(removable.count) copie(s) en trop • Conservé : \(kept.url.path)",
+                title: String(localized: "Doublon : \(kept.url.lastPathComponent)"),
+                subtitle: String(localized: "\(removable.count) copie(s) en trop • Conservé : \(kept.url.path)"),
                 source: .duplicates,
                 sizeBytes: reclaimable,
                 itemCount: removable.count,

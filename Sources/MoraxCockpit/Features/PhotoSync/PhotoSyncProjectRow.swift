@@ -61,14 +61,14 @@ struct PhotoSyncProjectRow: View {
     private var detailText: String {
         var parts = [
             ByteCountFormatter.string(fromByteCount: project.referenceBytes, countStyle: .file),
-            "\(project.referenceFileCount) fichiers"
+            String(localized: "\(project.referenceFileCount) fichiers")
         ]
         if let days = project.daysOnSSD() {
             parts.append(stage == .readyToFreeSSD
-                ? "SSD depuis \(days) j · libérable"
-                : "SSD depuis \(days) j · encore \(max(0, retentionDays - days)) j")
+                ? String(localized: "SSD depuis \(days) j · libérable")
+                : String(localized: "SSD depuis \(days) j · encore \(max(0, retentionDays - days)) j"))
         } else if project.macPath != nil {
-            parts.append("sur le Mac uniquement")
+            parts.append(String(localized: "sur le Mac uniquement"))
         }
         return parts.joined(separator: " · ")
     }
@@ -96,7 +96,7 @@ struct PhotoSyncProjectRow: View {
                 ProgressView(value: job.progress)
                     .progressViewStyle(.linear)
                     .tint(MoraxTheme.electricCyan)
-                Text(job.state == .queued ? "En attente…" : "\(job.transferredFiles)/\(job.expectedFiles) fichiers")
+                Text(job.state == .queued ? String(localized: "En attente…") : String(localized: "\(job.transferredFiles)/\(job.expectedFiles) fichiers"))
                     .font(.caption2).tabularFigures()
                     .foregroundStyle(MoraxTheme.textSecondary)
             }
@@ -191,12 +191,12 @@ private struct LegBadge: View {
 
     private var label: String {
         switch status {
-        case .synced: return "À jour"
-        case .missing: return "Absent"
-        case .incomplete(let files, _): return "\(files) manquant\(files > 1 ? "s" : "")"
-        case .volumeOffline: return "Débranché"
+        case .synced: return String(localized: "À jour")
+        case .missing: return String(localized: "Absent")
+        case .incomplete(let files, _): return files > 1 ? String(localized: "\(files) manquants") : String(localized: "\(files) manquant")
+        case .volumeOffline: return String(localized: "Débranché")
         case .noSource: return "—"
-        case .unverifiable: return "Illisible"
+        case .unverifiable: return String(localized: "Illisible")
         }
     }
 
@@ -223,11 +223,11 @@ private struct LegBadge: View {
     private var helpText: String {
         switch status {
         case .incomplete(let files, let bytes):
-            return "\(files) fichier(s) absents ou différents (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)))"
+            return String(localized: "\(files) fichier(s) absents ou différents (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)))")
         case .noSource:
-            return "Plus de copie source (déjà retiré du Mac)"
+            return String(localized: "Plus de copie source (déjà retiré du Mac)")
         case .unverifiable:
-            return "Lecture incomplète (dossier illisible ou disque débranché) : rien n'est garanti, relance Vérifier"
+            return String(localized: "Lecture incomplète (dossier illisible ou disque débranché) : rien n'est garanti, relance Vérifier")
         default:
             return label
         }
@@ -277,11 +277,11 @@ struct PhotoSyncJobsPanel: View {
 
     private func description(for job: PhotoSyncJob) -> String {
         switch job.state {
-        case .queued: return "En attente"
-        case .running: return "\(job.transferredFiles)/\(job.expectedFiles) fichiers copiés"
-        case .finished: return "Copié et vérifié fichier par fichier"
+        case .queued: return String(localized: "En attente")
+        case .running: return String(localized: "\(job.transferredFiles)/\(job.expectedFiles) fichiers copiés")
+        case .finished: return String(localized: "Copié et vérifié fichier par fichier")
         case .failed(let message): return message
-        case .cancelled: return "Annulée — relance pour reprendre là où elle s'est arrêtée"
+        case .cancelled: return String(localized: "Annulée — relance pour reprendre là où elle s'est arrêtée")
         }
     }
 

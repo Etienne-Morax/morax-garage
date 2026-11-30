@@ -221,7 +221,7 @@ public struct AIModelsView: View {
             
             if let lastResult = stateService.lastRemovalResults.last {
                 Label(
-                    lastResult.isSuccess ? "\(lastResult.modelName) retiré" : "Échec : \(lastResult.message)",
+                    lastResult.isSuccess ? String(localized: "\(lastResult.modelName) retiré") : String(localized: "Échec : \(lastResult.message)"),
                     systemImage: lastResult.isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                 )
                 .font(.system(size: 10))

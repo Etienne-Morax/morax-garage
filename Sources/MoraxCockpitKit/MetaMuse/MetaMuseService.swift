@@ -104,11 +104,11 @@ public enum MetaMuseExportError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .cliUnavailable:
-            return "CLI `muse` introuvable dans le PATH."
+            return String(localized: "CLI `muse` introuvable dans le PATH.")
         case .exportFailed(let stderr):
-            return stderr.isEmpty ? "`muse export` a échoué." : stderr
+            return stderr.isEmpty ? String(localized: "`muse export` a échoué.") : stderr
         case .unparseableExport:
-            return "Document d'export illisible."
+            return String(localized: "Document d'export illisible.")
         }
     }
 }
@@ -162,7 +162,7 @@ public final class MetaMuseService: TelemetryFeedControlling {
         self.clock = now
     }
 
-    public static func defaultSessionsRoot(fileManager: FileManager = .default) -> URL? {
+    nonisolated public static func defaultSessionsRoot(fileManager: FileManager = .default) -> URL? {
         guard let home = ProcessInfo.processInfo.environment["HOME"] else { return nil }
         let url = URL(fileURLWithPath: home)
             .appendingPathComponent(".local/share/muse/sessions", isDirectory: true)
@@ -226,7 +226,7 @@ public final class MetaMuseService: TelemetryFeedControlling {
     private func performRefresh() async -> MetaMuseSnapshot? {
         guard let root = sessionsRoot,
               (try? root.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else {
-            let reason = "Dossier de sessions Muse introuvable — lancez `muse login` puis une session."
+            let reason = String(localized: "Dossier de sessions Muse introuvable — lancez `muse login` puis une session.")
             self.state = .unavailable(reason)
             return nil
         }

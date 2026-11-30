@@ -33,15 +33,17 @@ extension ClaudeSpacePurgeService {
         now: Date
     ) -> String? {
         if let ownerApp, environment.runningApps.isRunning(bundleIdentifiers: ownerApp.bundleIdentifiers, names: [ownerApp.name]) {
-            return "\(ownerApp.name) est ouvert : quittez-le pour vider ce cache."
+            return String(localized: "\(ownerApp.name) est ouvert : quittez-le pour vider ce cache.")
         }
-        guard let executables else { return "Processus en cours illisibles : laissé en place." }
+        guard let executables else { return String(localized: "Processus en cours illisibles : laissé en place.") }
         if isExecuted(url, by: executables) {
-            return "Un programme s'exécute depuis ce dossier."
+            return String(localized: "Un programme s'exécute depuis ce dossier.")
         }
         let idleWindow = category.cacheIdleWindow ?? 0
         if StaleEntriesLocator.hasActivity(in: url, since: now.addingTimeInterval(-idleWindow)) {
-            return "Utilisé \(idleWindow >= 24 * 3600 ? "ces dernières 24 h" : "dans l'heure") : laissé en place."
+            return idleWindow >= 24 * 3600
+                ? String(localized: "Utilisé ces dernières 24 h : laissé en place.")
+                : String(localized: "Utilisé dans l'heure : laissé en place.")
         }
         return nil
     }

@@ -141,7 +141,7 @@ public final class MemoryReliefService: Sendable {
         let candidates = (sessions + [colima].compactMap { $0 } + orphans)
             .sorted { $0.ramBytes > $1.ramBytes }
         if candidates.isEmpty {
-            notes.append("Rien à alléger : aucune session inactive depuis \(idleSessionHours) h, ni MCP orphelin au repos.")
+            notes.append(String(localized: "Rien à alléger : aucune session inactive depuis \(idleSessionHours) h, ni MCP orphelin au repos."))
         }
         return MemoryReliefPlan(candidates: candidates, notes: notes)
     }
@@ -174,8 +174,8 @@ public final class MemoryReliefService: Sendable {
             return MemoryReliefCandidate(
                 id: identity(session),
                 target: .claudeSession,
-                title: "Session Claude Code (pid \(session.pid))",
-                detail: "Aucune écriture dans sa conversation depuis \(formatDuration(idle)), aucune activité CPU ni disque pendant la mesure. \(tree.count) processus avec ses MCP.",
+                title: String(localized: "Session Claude Code (pid \(session.pid))"),
+                detail: String(localized: "Aucune écriture dans sa conversation depuis \(formatDuration(idle)), aucune activité CPU ni disque pendant la mesure. \(tree.count) processus avec ses MCP."),
                 idleSeconds: idle,
                 ramBytes: tree.reduce(0) { $0 + $1.footprintBytes },
                 rootPid: session.pid,
@@ -183,7 +183,7 @@ public final class MemoryReliefService: Sendable {
             )
         }
         if unknownActivity > 0 {
-            notes.append("\(unknownActivity) session(s) Claude écartée(s) : dernière activité introuvable.")
+            notes.append(String(localized: "\(unknownActivity) session(s) Claude écartée(s) : dernière activité introuvable."))
         }
         return candidates
     }
@@ -212,16 +212,16 @@ public final class MemoryReliefService: Sendable {
         let colimaProcesses = context.first.filter { kinds[$0.pid] == .colimaVM }
         guard !colimaProcesses.isEmpty else { return nil }
         guard let containers = context.colimaContainers else {
-            notes.append("Colima conservée : impossible de vérifier ses conteneurs.")
+            notes.append(String(localized: "Colima conservée : impossible de vérifier ses conteneurs."))
             return nil
         }
         guard containers == 0 else {
-            notes.append("Colima conservée : \(containers) conteneur(s) en cours.")
+            notes.append(String(localized: "Colima conservée : \(containers) conteneur(s) en cours."))
             return nil
         }
         let cpuLimit = UInt64(idleVMCPUFraction * context.window * 1_000_000_000)
         guard isIdle(tree: colimaProcesses, context: context, cpuLimit: cpuLimit, diskLimit: idleVMDiskBytesPerWindow) else {
-            notes.append("Colima conservée : la VM travaille encore.")
+            notes.append(String(localized: "Colima conservée : la VM travaille encore."))
             return nil
         }
         let root = colimaProcesses.min { $0.pid < $1.pid } ?? colimaProcesses[0]
@@ -229,7 +229,7 @@ public final class MemoryReliefService: Sendable {
             id: "colima-" + identity(root),
             target: .colimaVM,
             title: "VM Colima",
-            detail: "Aucun conteneur en cours. Arrêt par « colima stop » ; « colima start » la relance dans le même état.",
+            detail: String(localized: "Aucun conteneur en cours. Arrêt par « colima stop » ; « colima start » la relance dans le même état."),
             idleSeconds: nil,
             ramBytes: colimaProcesses.reduce(0) { $0 + $1.footprintBytes },
             rootPid: root.pid,
@@ -253,8 +253,8 @@ public final class MemoryReliefService: Sendable {
             return MemoryReliefCandidate(
                 id: identity(process),
                 target: .orphanMCP,
-                title: "MCP orphelin \(keyword) (pid \(process.pid))",
-                detail: "Sa session est fermée (parent disparu). Lancé il y a \(process.etime), aucune activité CPU ni disque pendant la mesure.",
+                title: String(localized: "MCP orphelin \(keyword) (pid \(process.pid))"),
+                detail: String(localized: "Sa session est fermée (parent disparu). Lancé il y a \(process.etime), aucune activité CPU ni disque pendant la mesure."),
                 idleSeconds: nil,
                 ramBytes: tree.reduce(0) { $0 + $1.footprintBytes },
                 rootPid: process.pid,
@@ -309,7 +309,7 @@ public final class MemoryReliefService: Sendable {
 
     static func formatDuration(_ seconds: TimeInterval) -> String {
         let hours = Int(seconds / 3600)
-        if hours >= 48 { return "\(hours / 24) j" }
+        if hours >= 48 { return String(localized: "\(hours / 24) j") }
         if hours >= 1 { return "\(hours) h" }
         return "\(max(1, Int(seconds / 60))) min"
     }
@@ -327,7 +327,7 @@ public final class MemoryReliefService: Sendable {
         var refused: [MemoryReliefReport.Refusal] = []
         for row in selected {
             guard let current = freshById[row.id] else {
-                refused.append(.init(title: row.title, reason: "a changé depuis la liste (redevenu actif, disparu ou remplacé)"))
+                refused.append(.init(title: row.title, reason: String(localized: "a changé depuis la liste (redevenu actif, disparu ou remplacé)")))
                 continue
             }
             switch current.target {
@@ -335,14 +335,14 @@ public final class MemoryReliefService: Sendable {
                 if await control.stopColima() {
                     acted.append(current)
                 } else {
-                    refused.append(.init(title: current.title, reason: "« colima stop » a échoué"))
+                    refused.append(.init(title: current.title, reason: String(localized: "« colima stop » a échoué")))
                 }
             case .claudeSession, .orphanMCP:
                 if control.terminate(pid: current.rootPid) {
                     current.pids.dropFirst().forEach { _ = control.terminate(pid: $0) }
                     acted.append(current)
                 } else {
-                    refused.append(.init(title: current.title, reason: "signal refusé par le système"))
+                    refused.append(.init(title: current.title, reason: String(localized: "signal refusé par le système")))
                 }
             }
         }
@@ -355,7 +355,7 @@ public final class MemoryReliefService: Sendable {
             if Self.isGone(row, in: after) {
                 stopped.append(row)
             } else {
-                refused.append(.init(title: row.title, reason: "toujours en cours après \(Int(Self.stopGracePeriod)) s"))
+                refused.append(.init(title: row.title, reason: String(localized: "toujours en cours après \(Int(Self.stopGracePeriod)) s")))
             }
         }
         return MemoryReliefReport(stopped: stopped, refused: refused)
@@ -374,19 +374,19 @@ public final class MemoryReliefService: Sendable {
 
     public static func confirmationPrompt(for rows: [MemoryReliefCandidate]) -> String {
         let ram = ByteCountFormatter.string(fromByteCount: rows.reduce(0) { $0 + $1.ramBytes }, countStyle: .memory)
-        return "Arrêter \(rows.count) élément(s), environ \(ram) de RAM ? Une session arrêtée perd sa conversation en cours dans la fenêtre ; son historique reste sur le disque."
+        return String(localized: "Arrêter \(rows.count) élément(s), environ \(ram) de RAM ? Une session arrêtée perd sa conversation en cours dans la fenêtre ; son historique reste sur le disque.")
     }
 
     public static func summaryLines(for report: MemoryReliefReport) -> [String] {
         var lines: [String] = []
         if report.stopped.isEmpty {
-            lines.append("Rien n'a été arrêté.")
+            lines.append(String(localized: "Rien n'a été arrêté."))
         } else {
             let ram = ByteCountFormatter.string(fromByteCount: report.stoppedRAMBytes, countStyle: .memory)
-            lines.append("\(report.stopped.count) arrêté(s), environ \(ram) de RAM rendue.")
-            lines.append(contentsOf: report.stopped.map { "Arrêté : \($0.title)" })
+            lines.append(String(localized: "\(report.stopped.count) arrêté(s), environ \(ram) de RAM rendue."))
+            lines.append(contentsOf: report.stopped.map { String(localized: "Arrêté : \($0.title)") })
         }
-        lines.append(contentsOf: report.refused.map { "Non arrêté : \($0.title) — \($0.reason)" })
+        lines.append(contentsOf: report.refused.map { String(localized: "Non arrêté : \($0.title) — \($0.reason)") })
         return lines
     }
 }

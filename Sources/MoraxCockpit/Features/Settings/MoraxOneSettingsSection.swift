@@ -61,8 +61,8 @@ struct MoraxOneSettingsSection: View {
 
     private var pendingText: String {
         service.pendingCount == 1
-            ? "1 entretien en attente d'envoi."
-            : "\(service.pendingCount) entretiens en attente d'envoi."
+            ? String(localized: "1 entretien en attente d'envoi.")
+            : String(localized: "\(service.pendingCount) entretiens en attente d'envoi.")
     }
 
     private func connect() {

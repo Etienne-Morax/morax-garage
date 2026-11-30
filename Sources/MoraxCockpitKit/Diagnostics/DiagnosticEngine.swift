@@ -161,16 +161,16 @@ public struct DiagnosticEngine: Sendable {
                 id: "process.memory.baseline.\(identity)",
                 category: .process,
                 severity: .warning,
-                title: "\(process.name) : hausse de mémoire RAM (\(process.formattedRam))",
-                explanation: "Utilise \(process.formattedRam) de RAM (moyenne observée : \(avgFormatted), hausse de +\(percentIncrease)%).",
+                title: String(localized: "\(process.name) : hausse de mémoire RAM (\(process.formattedRam))"),
+                explanation: String(localized: "Utilise \(process.formattedRam) de RAM (moyenne observée : \(avgFormatted), hausse de +\(percentIncrease)%)."),
                 evidence: [
-                    "Application : \(process.name)",
-                    "Mémoire actuelle : \(process.formattedRam)",
-                    "Moyenne récente (24h) : \(avgFormatted)",
-                    "Augmentation observée : +\(percentIncrease)%",
-                    "Échantillons : \(baseline.count)"
+                    String(localized: "Application : \(process.name)"),
+                    String(localized: "Mémoire actuelle : \(process.formattedRam)"),
+                    String(localized: "Moyenne récente (24h) : \(avgFormatted)"),
+                    String(localized: "Augmentation observée : +\(percentIncrease)%"),
+                    String(localized: "Échantillons : \(baseline.count)")
                 ],
-                recommendation: "Inspectez l'application dans la section Applications ou fermez les tâches lourdes inutilisées.",
+                recommendation: String(localized: "Inspectez l'application dans la section Applications ou fermez les tâches lourdes inutilisées."),
                 actions: [.reviewApplications, .showDetails],
                 confidence: baseline.count >= 12 ? .high : .medium,
                 timestamp: input.now,
@@ -186,8 +186,8 @@ public struct DiagnosticEngine: Sendable {
             ("lightroom", "Lightroom", cache.lightroomSizeBytes),
             ("photoshop", "Photoshop", cache.photoshopSizeBytes),
             ("captureOne", "Capture One", cache.captureOneSizeBytes),
-            ("browsers", "Navigateurs", cache.browsersSizeBytes),
-            ("system", "Système", cache.systemSizeBytes)
+            ("browsers", String(localized: "Navigateurs"), cache.browsersSizeBytes),
+            ("system", String(localized: "Système"), cache.systemSizeBytes)
         ]
         return categories.compactMap { key, name, current in
             guard let baseline = input.cacheBaselines[key], baseline.count >= 2,
@@ -199,15 +199,15 @@ public struct DiagnosticEngine: Sendable {
                 id: "cache.growth.\(key)",
                 category: .storage,
                 severity: .info,
-                title: "Cache \(name) : forte augmentation (+\(deltaFormatted))",
-                explanation: "Le volume du cache atteint \(currentFormatted) (hausse de +\(deltaFormatted) sur les 30 derniers jours).",
+                title: String(localized: "Cache \(name) : forte augmentation (+\(deltaFormatted))"),
+                explanation: String(localized: "Le volume du cache atteint \(currentFormatted) (hausse de +\(deltaFormatted) sur les 30 derniers jours)."),
                 evidence: [
-                    "Catégorie : \(name)",
-                    "Taille actuelle : \(currentFormatted)",
-                    "Hausse observée : +\(deltaFormatted)",
-                    "Échantillons : \(baseline.count)"
+                    String(localized: "Catégorie : \(name)"),
+                    String(localized: "Taille actuelle : \(currentFormatted)"),
+                    String(localized: "Hausse observée : +\(deltaFormatted)"),
+                    String(localized: "Échantillons : \(baseline.count)")
                 ],
-                recommendation: "Consultez la carte de stockage ou la section Nettoyage pour gérer les caches volumineux.",
+                recommendation: String(localized: "Consultez la carte de stockage ou la section Nettoyage pour gérer les caches volumineux."),
                 actions: [.openStorageMap, .showDetails],
                 confidence: baseline.count >= 4 ? .high : .medium,
                 timestamp: input.now,
@@ -229,18 +229,18 @@ public struct DiagnosticEngine: Sendable {
             fallthrough
         case .critical:
             let severity: DiagnosticSeverity = pressure == .critical ? .critical : .warning
-            let title = pressure == .critical ? "Pression mémoire macOS : Critique" : "Pression mémoire macOS : Élevée"
-            let explanation = "Le système signale une saturation de la mémoire vive."
+            let title = pressure == .critical ? String(localized: "Pression mémoire macOS : Critique") : String(localized: "Pression mémoire macOS : Élevée")
+            let explanation = String(localized: "Le système signale une saturation de la mémoire vive.")
             let evidence: [String] = {
                 if let sys = input.currentSystem {
                     let usedFormatted = ByteCountFormatter.string(fromByteCount: sys.ramUsed, countStyle: .memory)
                     let totFormatted = ByteCountFormatter.string(fromByteCount: sys.ramTotal, countStyle: .memory)
                     return [
-                        "Niveau de pression système : \(pressure.rawValue)",
-                        "RAM occupée : \(usedFormatted) sur \(totFormatted)"
+                        String(localized: "Niveau de pression système : \(pressure.rawValue)"),
+                        String(localized: "RAM occupée : \(usedFormatted) sur \(totFormatted)")
                     ]
                 }
-                return ["Niveau de pression système : \(pressure.rawValue)"]
+                return [String(localized: "Niveau de pression système : \(pressure.rawValue)")]
             }()
             return [DiagnosticFinding(
                 id: "memory.pressure.\(pressure.rawValue)",
@@ -249,7 +249,7 @@ public struct DiagnosticEngine: Sendable {
                 title: title,
                 explanation: explanation,
                 evidence: evidence,
-                recommendation: "Inspectez les applications les plus gourmandes en RAM pour libérer de la mémoire.",
+                recommendation: String(localized: "Inspectez les applications les plus gourmandes en RAM pour libérer de la mémoire."),
                 actions: [.reviewApplications, .showDetails],
                 confidence: .high,
                 timestamp: input.now,
@@ -271,15 +271,15 @@ public struct DiagnosticEngine: Sendable {
             id: "process.cpu.sustained.\(process.id)",
             category: .process,
             severity: .warning,
-            title: "\(process.name) : charge CPU élevée continue (\(String(format: "%.0f", process.cpuPercent))%)",
-            explanation: "L'application maintient une charge CPU de \(String(format: "%.1f", process.cpuPercent))% depuis plus de \(durationSeconds)s.",
+            title: String(localized: "\(process.name) : charge CPU élevée continue (\(String(format: "%.0f", process.cpuPercent))%)"),
+            explanation: String(localized: "L'application maintient une charge CPU de \(String(format: "%.1f", process.cpuPercent))% depuis plus de \(durationSeconds)s."),
             evidence: [
-                "Application : \(process.name)",
-                "Charge CPU actuelle : \(String(format: "%.1f", process.cpuPercent))%",
-                "Charge précédente : \(String(format: "%.1f", earlier.cpuPercent))%",
-                "Durée observée : \(durationSeconds) secondes"
+                String(localized: "Application : \(process.name)"),
+                String(localized: "Charge CPU actuelle : \(String(format: "%.1f", process.cpuPercent))%"),
+                String(localized: "Charge précédente : \(String(format: "%.1f", earlier.cpuPercent))%"),
+                String(localized: "Durée observée : \(durationSeconds) secondes")
             ],
-            recommendation: "Inspectez les processus actifs dans l'onglet Applications pour voir la charge détaillée.",
+            recommendation: String(localized: "Inspectez les processus actifs dans l'onglet Applications pour voir la charge détaillée."),
             actions: [.reviewApplications, .showDetails],
             confidence: .medium,
             timestamp: input.now,
@@ -301,14 +301,14 @@ public struct DiagnosticEngine: Sendable {
             id: "thermal.cpu.sustained",
             category: .thermal,
             severity: .warning,
-            title: "Température CPU élevée (\(String(format: "%.0f", currentTemp))°C)",
-            explanation: "Forte activité CPU (\(String(format: "%.0f", current.cpuUsage))%) et température prolongée à \(String(format: "%.1f", currentTemp))°C.",
+            title: String(localized: "Température CPU élevée (\(String(format: "%.0f", currentTemp))°C)"),
+            explanation: String(localized: "Forte activité CPU (\(String(format: "%.0f", current.cpuUsage))%) et température prolongée à \(String(format: "%.1f", currentTemp))°C."),
             evidence: [
-                "Charge CPU : \(String(format: "%.1f", current.cpuUsage))%",
-                "Température actuelle : \(String(format: "%.1f", currentTemp))°C",
-                "Température précédente : \(String(format: "%.1f", previousTemp))°C"
+                String(localized: "Charge CPU : \(String(format: "%.1f", current.cpuUsage))%"),
+                String(localized: "Température actuelle : \(String(format: "%.1f", currentTemp))°C"),
+                String(localized: "Température précédente : \(String(format: "%.1f", previousTemp))°C")
             ],
-            recommendation: "Vérifiez la ventilation et les tâches en arrière-plan consommant du processeur.",
+            recommendation: String(localized: "Vérifiez la ventilation et les tâches en arrière-plan consommant du processeur."),
             actions: [.showDetails],
             confidence: .medium,
             timestamp: input.now,

@@ -7,6 +7,7 @@ struct HiggsfieldRenewalTests {
     private static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/London")!
+        calendar.locale = Locale(identifier: "fr_FR")
         return calendar
     }
 

@@ -9,12 +9,16 @@ public struct GeneralSettingsView: View {
     @AppStorage(MetaMuseManualQuota.updatedAtKey) private var manualUpdatedAt: Double = 0
     @State private var moleInstalled: Bool = false
     @State private var brewInstalled: Bool = false
-    @State private var brewPath: String = "Recherche..."
+    @State private var brewPath: String = String(localized: "Recherche...")
     @State private var higgsfieldInstalled: Bool = false
-    @State private var higgsfieldPath: String = "Recherche..."
-    @State private var usageKey: String = UsageQuotaCredentials.read() ?? ""
+    @State private var higgsfieldPath: String = String(localized: "Recherche...")
+    /// Keychain values are loaded off the main actor in `.task`: a Keychain access
+    /// prompt must never freeze Settings.
+    @State private var usageKey: String = ""
     @State private var usageConnectionStatus: String?
-    @State private var openAIAdminKey: String = OpenAIAdminCredentials.read() ?? ""
+    /// Folded unless a quota server is already configured on this Mac.
+    @State private var isQuotaServerExpanded = AppSettings.shared.usageCockpitURL != nil
+    @State private var openAIAdminKey: String = ""
     @AppStorage(OpenAICostsService.projectIDDefaultsKey) private var openAIProjectID: String = ""
     @State private var diskBufferDraft: String = String(format: "%.0f", AppSettings.shared.diskBufferTargetGB)
     private var openAICostsService = OpenAICostsService.shared
@@ -42,9 +46,13 @@ public struct GeneralSettingsView: View {
                 // 4. Real-Time Telemetry & Monitoring Services
                 telemetrySection
 
+                AccountsSettingsSection()
+
                 usageQuotaSection
 
                 photoSyncSection
+
+                ProjectRootsSettingsSection()
 
                 if MoraxOneService.shared.isAvailable {
                     MoraxOneSettingsSection()
@@ -62,6 +70,13 @@ public struct GeneralSettingsView: View {
             .padding(24)
         }
         .background(CleanMyMacBackground())
+        .task {
+            let (usage, openAI) = await Task.detached(priority: .userInitiated) {
+                (UsageQuotaCredentials.read() ?? "", OpenAIAdminCredentials.read() ?? "")
+            }.value
+            if usageKey.isEmpty { usageKey = usage }
+            if openAIAdminKey.isEmpty { openAIAdminKey = openAI }
+        }
         .onAppear {
             checkInstalledTools()
             appSettings.syncLaunchAtLoginStatus()
@@ -119,26 +134,14 @@ public struct GeneralSettingsView: View {
     private var usageQuotaSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Compteurs IA").font(.headline).foregroundStyle(MoraxTheme.textPrimary)
-            Text("Lecture authentifiée des forfaits Claude, ChatGPT / Codex, Gemini / Antigravity et des dépenses DeepSeek / OpenAI API.")
+            Text("Dépenses et crédits relevés avec vos propres clés et CLI. L'abonnement Claude se branche dans Comptes, ci-dessus.")
                 .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
-            TextField("URL du cockpit", text: $appSettings.usageCockpitBaseURL)
-                .textFieldStyle(.roundedBorder)
-            SecureField("Clé interne", text: $usageKey)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { _ = UsageQuotaCredentials.write(usageKey) }
-            HStack {
-                Toggle("Afficher la carte sur le Dashboard", isOn: $appSettings.usageQuotasEnabled)
-                Spacer()
-                Button("Tester la connexion") { testUsageConnection() }
-                    .disabled(appSettings.usageCockpitURL == nil || usageKey.isEmpty)
-            }
-            if let usageConnectionStatus {
-                Text(usageConnectionStatus).font(.caption).foregroundStyle(MoraxTheme.textSecondary)
-            }
-            
-            Divider().overlay(MoraxTheme.border.opacity(0.8))
 
             openAICostsSettings
+
+            Divider().overlay(MoraxTheme.border.opacity(0.8))
+
+            AnthropicCostsSettingsSection()
 
             Divider().overlay(MoraxTheme.border.opacity(0.8))
             
@@ -183,6 +186,10 @@ public struct GeneralSettingsView: View {
                 Text("IDs visibles dans l'URL de la page Usage : `dev.meta.ai/usage/?project_id=…&team_id=…`.")
                     .font(.caption).foregroundStyle(MoraxTheme.textMuted)
             }
+
+            Divider().overlay(MoraxTheme.border.opacity(0.8))
+
+            usageQuotaServerSettings
         }
         .padding(16)
         .background(MoraxTheme.surface)
@@ -217,6 +224,35 @@ public struct GeneralSettingsView: View {
         }
         Text("Date affichée sur la page Abonnement de higgsfield.ai (le CLI ne la fournit pas).")
             .font(.caption2).foregroundStyle(MoraxTheme.textMuted)
+    }
+
+    /// The optional self-hosted quota server: advanced, folded away unless already set up.
+    private var usageQuotaServerSettings: some View {
+        DisclosureGroup(isExpanded: $isQuotaServerExpanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pour qui héberge son propre serveur de quotas (`/api/usage/quotas`) : quotas Claude, ChatGPT / Codex, Gemini et dépenses DeepSeek. Sans serveur, laissez vide.")
+                    .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
+                TextField("URL du serveur (https://…)", text: $appSettings.usageCockpitBaseURL)
+                    .textFieldStyle(.roundedBorder)
+                SecureField("Clé interne", text: $usageKey)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { _ = UsageQuotaCredentials.write(usageKey) }
+                HStack {
+                    Toggle("Afficher la carte sur le Dashboard", isOn: $appSettings.usageQuotasEnabled)
+                        .disabled(appSettings.usageCockpitURL == nil)
+                    Spacer()
+                    Button("Tester la connexion") { testUsageConnection() }
+                        .disabled(appSettings.usageCockpitURL == nil || usageKey.isEmpty)
+                }
+                if let usageConnectionStatus {
+                    Text(usageConnectionStatus).font(.caption).foregroundStyle(MoraxTheme.textSecondary)
+                }
+            }
+            .padding(.top, 6)
+        } label: {
+            Text("Avancé : serveur de quotas auto-hébergé")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(MoraxTheme.textPrimary)
+        }
     }
 
     private var openAICostsSettings: some View {
@@ -260,14 +296,14 @@ public struct GeneralSettingsView: View {
         }
         var request = URLRequest(url: baseURL.appending(path: "api/usage/quotas"), timeoutInterval: 8)
         request.setValue(usageKey, forHTTPHeaderField: "X-Internal-Key")
-        usageConnectionStatus = "Test en cours…"
+        usageConnectionStatus = String(localized: "Test en cours…")
         Task {
             do {
                 let (_, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                await MainActor.run { usageConnectionStatus = status == 200 ? "Connexion OK (200)" : "Réponse du cockpit : HTTP \(status)" }
+                await MainActor.run { usageConnectionStatus = status == 200 ? String(localized: "Connexion OK (200)") : String(localized: "Réponse du cockpit : HTTP \(status)") }
             } catch {
-                await MainActor.run { usageConnectionStatus = "Cockpit injoignable : \(error.localizedDescription)" }
+                await MainActor.run { usageConnectionStatus = String(localized: "Cockpit injoignable : \(error.localizedDescription)") }
             }
         }
     }
@@ -327,9 +363,8 @@ public struct GeneralSettingsView: View {
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(MoraxTheme.textPrimary)
                 
-                let versionText = updateService.lastCheckInfo != nil 
-                    ? "Version \(updateService.lastCheckInfo!.currentVersion) (Build \(updateService.lastCheckInfo!.currentBuild))"
-                    : "Version 1.0.0 (Build 3011)"
+                let bundleVersion = AppBundleVersion.current
+                let versionText = String(localized: "Version \(bundleVersion.version) (Build \(bundleVersion.build))")
                 
                 Text(versionText)
                     .font(.system(size: 12, weight: .medium))
@@ -395,12 +430,15 @@ public struct GeneralSettingsView: View {
                     
                     Picker("", selection: $appSettings.updateCheckFrequency) {
                         ForEach(UpdateCheckFrequency.allCases) { freq in
-                            Text(freq.rawValue).tag(freq)
+                            Text(freq.displayName).tag(freq)
                         }
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
                     .frame(width: 140)
+                    .onChange(of: appSettings.updateCheckFrequency) { _, frequency in
+                        AppUpdater.shared.apply(frequency)
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
@@ -417,7 +455,7 @@ public struct GeneralSettingsView: View {
                     
                     Picker("", selection: $appSettings.temperatureUnit) {
                         ForEach(TemperatureUnit.allCases) { unit in
-                            Text(unit.rawValue).tag(unit)
+                            Text(unit.displayName).tag(unit)
                         }
                     }
                     .pickerStyle(.menu)
@@ -730,7 +768,7 @@ public struct GeneralSettingsView: View {
         )
     }
     
-    private func menuBarItemRow(icon: String, title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+    private func menuBarItemRow(icon: String, title: LocalizedStringKey, subtitle: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 15))
@@ -833,7 +871,7 @@ public struct GeneralSettingsView: View {
                     
                     Picker("", selection: $appSettings.miniCockpitAppearance) {
                         ForEach(AppAppearanceMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(mode.displayName).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -860,6 +898,11 @@ public struct GeneralSettingsView: View {
     
     // MARK: - Update Check Logic
     private func checkForUpdates() {
+        // Sparkle shows its own window; the GitHub check reports inline below the button.
+        if AppUpdater.shared.usesSparkle {
+            AppUpdater.shared.checkForUpdates()
+            return
+        }
         Task {
             await updateService.checkForUpdates(manual: true)
         }
@@ -897,7 +940,7 @@ public struct GeneralSettingsView: View {
                             }
                             
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(mode.rawValue)
+                                Text(mode.displayName)
                                     .font(.system(size: 14, weight: .bold))
                                     .foregroundStyle(MoraxTheme.textPrimary)
                                 
@@ -929,7 +972,7 @@ public struct GeneralSettingsView: View {
         )
     }
     
-    private func description(for mode: AppAppearanceMode) -> String {
+    private func description(for mode: AppAppearanceMode) -> LocalizedStringKey {
         switch mode {
         case .system: return "Suit automatiquement le mode sombre/clair de macOS."
         case .light: return "Thème clair contrasté optimisé pour la journée."
@@ -999,7 +1042,7 @@ public struct GeneralSettingsView: View {
         )
     }
     
-    private func telemetryRow(name: String, interval: String, status: String, icon: String) -> some View {
+    private func telemetryRow(name: LocalizedStringKey, interval: LocalizedStringKey, status: LocalizedStringKey, icon: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 15))
@@ -1075,7 +1118,7 @@ public struct GeneralSettingsView: View {
                 
                 toolHealthRow(
                     name: "Higgsfield CLI (`higgsfield` / `hf`)",
-                    detail: higgsfieldInstalled ? "Détecté : \(higgsfieldPath)" : "Optionnel : `brew install higgsfield-ai/tap/higgsfield`",
+                    detail: higgsfieldInstalled ? "Détecté : \(higgsfieldPath)" : "Optionnel : `\(HiggsfieldCLI.installCommand)`",
                     isGood: higgsfieldInstalled,
                     actionTitle: higgsfieldInstalled ? nil : "Installer",
                     onAction: {
@@ -1096,10 +1139,10 @@ public struct GeneralSettingsView: View {
     }
     
     private func toolHealthRow(
-        name: String,
-        detail: String,
+        name: LocalizedStringKey,
+        detail: LocalizedStringKey,
         isGood: Bool,
-        actionTitle: String?,
+        actionTitle: LocalizedStringKey?,
         onAction: (() -> Void)?
     ) -> some View {
         HStack(spacing: 12) {
@@ -1169,7 +1212,7 @@ public struct GeneralSettingsView: View {
         )
     }
     
-    private func safetyBullet(icon: String, title: String, detail: String) -> some View {
+    private func safetyBullet(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .bold))
@@ -1196,12 +1239,17 @@ public struct GeneralSettingsView: View {
                 Text("MORAX GARAGE")
                     .font(.system(size: 13, weight: .black, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textPrimary)
-                Text("Mac Maintenance Garage — Version 1.0.0 (Native Swift & SwiftUI)")
+                Text("Mac Maintenance Garage — Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
                     .font(.system(size: 11))
                     .foregroundStyle(MoraxTheme.textSecondary)
             }
             
             Spacer()
+
+            Button("Revoir l'accueil") {
+                OnboardingStore().reset()
+                NotificationCenter.default.post(name: .moraxShowOnboarding, object: nil)
+            }
         }
         .padding(16)
         .background(MoraxTheme.surfaceSubtle)
@@ -1221,7 +1269,7 @@ public struct GeneralSettingsView: View {
             brewPath = homebrewIntel
         } else {
             brewInstalled = false
-            brewPath = "Non détecté"
+            brewPath = String(localized: "Non détecté")
         }
         
         let moleArm = "/opt/homebrew/bin/mo"
@@ -1237,7 +1285,7 @@ public struct GeneralSettingsView: View {
             higgsfieldPath = hfPath
         } else {
             higgsfieldInstalled = false
-            higgsfieldPath = "Non détecté"
+            higgsfieldPath = String(localized: "Non détecté")
         }
     }
 }

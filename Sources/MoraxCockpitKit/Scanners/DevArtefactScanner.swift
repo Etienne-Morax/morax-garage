@@ -6,26 +6,19 @@ public struct DevArtefactScanner: Sendable {
     private let processUsage: ProcessPathUsage?
 
     /// Shown on build output a running process is using: offered again once it stops.
-    static let inUseReason = "En cours d'utilisation par un processus (serveur de dev, build, session) — laissé en place."
+    static var inUseReason: String { String(localized: "En cours d'utilisation par un processus (serveur de dev, build, session) — laissé en place.") }
     /// Shown on every item when the process list could not be read.
-    static let unknownUsageReason = "Impossible de lire les processus en cours — laissé en place par précaution."
+    static var unknownUsageReason: String { String(localized: "Impossible de lire les processus en cours — laissé en place par précaution.") }
 
     /// - Parameter processUsage: paths running processes use; `nil` reads this Mac's at scan time.
     public init(processUsage: ProcessPathUsage? = nil) {
         self.processUsage = processUsage
     }
     
-    /// Default project directories to scan
+    /// Project directories to scan: the list edited in Settings, or the usual folders
+    /// found on this Mac until the user edits it (`ProjectRootsStore`).
     public static var defaultProjectRoots: [URL] {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let candidates = [
-            home.appendingPathComponent("Projects"),
-            home.appendingPathComponent("GitHub"),
-            home.appendingPathComponent("dev"),
-            home.appendingPathComponent("Developer"),
-            home.appendingPathComponent("Documents/Claude/Projects")
-        ]
-        return candidates.filter { FileManager.default.fileExists(atPath: $0.path) }
+        ProjectRootsStore().roots
     }
     
     public func scan(

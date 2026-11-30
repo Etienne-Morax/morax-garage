@@ -75,11 +75,9 @@ release_ok "Manifest arch matches binary reality"
 release_info "Checking code signatures..."
 codesign --verify --deep --strict --verbose=2 "$DIST_APP" >/dev/null 2>&1 \
     || release_fail "App codesign verification failed"
-codesign --verify --deep --strict --verbose=2 "$PROJECT_ROOT/dist/Morax Garage Menu.app" >/dev/null 2>&1 \
-    || release_fail "Menu helper codesign verification failed"
 codesign --verify --deep --strict --verbose=2 "$DMG_PATH" >/dev/null 2>&1 \
     || release_fail "DMG codesign verification failed"
-release_ok "Code signatures verify (deep, strict) on app, helper and DMG"
+release_ok "Code signatures verify (deep, strict) on app and DMG"
 
 # 6. Check signing authority & Gatekeeper / Notarization
 APP_SIG_DETAILS="$(signature_details "$DIST_APP")"
@@ -120,6 +118,31 @@ else
     release_info "Unnotarized build: notarized=false accurately reflected in manifest"
 fi
 
+# 6b. Sparkle: a Developer ID build must carry the public key and ship an appcast
+# signed for exactly this DMG.
+APPCAST_PATH="$(dirname "$MANIFEST_PATH")/appcast.xml"
+APP_PLIST="$DIST_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$APP_PLIST" >/dev/null 2>&1 \
+    || release_fail "Info.plist has no SUFeedURL"
+if [ "$EXPECTED_SIGNED_BY" = "Developer ID Application" ]; then
+    APP_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$APP_PLIST" 2>/dev/null || true)"
+    is_sparkle_public_key "$APP_KEY" || release_fail "Developer ID build without a valid SUPublicEDKey: it could never update"
+    if [ "$MANIFEST_NOTARIZED" = "true" ]; then
+        [ -f "$APPCAST_PATH" ] || release_fail "Notarized Developer ID build without appcast.xml next to the manifest"
+    fi
+fi
+if [ -f "$APPCAST_PATH" ] && [ "$MANIFEST_NOTARIZED" != "true" ]; then
+    release_fail "appcast.xml next to a non-notarized manifest: it would offer a DMG Gatekeeper blocks"
+fi
+if [ -f "$APPCAST_PATH" ]; then
+    xmllint --noout "$APPCAST_PATH" || release_fail "appcast.xml is not well-formed"
+    grep -Fq "/MoraxGarage-${VERSION}.dmg\"" "$APPCAST_PATH" || release_fail "appcast.xml does not point at MoraxGarage-${VERSION}.dmg"
+    grep -Fq "length=\"$(stat -f%z "$DMG_PATH")\"" "$APPCAST_PATH" || release_fail "appcast.xml length differs from the DMG size"
+    release_ok "Sparkle appcast matches the DMG"
+else
+    release_info "No appcast (not notarized): in-app updates will not offer this build"
+fi
+
 # 7. Mount DMG and verify contained app & version
 release_info "Mounting DMG to inspect delivered payload..."
 MOUNT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/morax-verify-mount.XXXXXX")"
@@ -134,6 +157,15 @@ hdiutil attach -nobrowse -readonly "$DMG_PATH" -mountpoint "$MOUNT_DIR" >/dev/nu
 MOUNTED_APP="$MOUNT_DIR/$APP_NAME.app"
 [ -d "$MOUNTED_APP" ] || release_fail "Mounted DMG does not contain $APP_NAME.app"
 [ -f "$MOUNT_DIR/LISEZ-MOI.txt" ] || release_fail "Mounted DMG missing LISEZ-MOI.txt"
+[ -L "$MOUNT_DIR/Applications" ] && [ "$(readlink "$MOUNT_DIR/Applications")" = "/Applications" ] \
+    || release_fail "Mounted DMG has no Applications link to /Applications"
+# Exactly these three visible items: the main app alone is what Sparkle updates.
+MOUNTED_ITEMS="$(cd "$MOUNT_DIR" && ls -1 | LC_ALL=C sort | tr '\n' '|')"
+EXPECTED_ITEMS="Applications|LISEZ-MOI.txt|$APP_NAME.app|"
+if [ "$MOUNTED_ITEMS" != "$EXPECTED_ITEMS" ]; then
+    release_fail "Mounted DMG must hold only $APP_NAME.app, Applications and LISEZ-MOI.txt, got: ${MOUNTED_ITEMS//|/, }"
+fi
+release_ok "Mounted DMG holds only $APP_NAME.app, the Applications link and LISEZ-MOI.txt"
 
 MOUNTED_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$MOUNTED_APP/Contents/Info.plist")"
 if [ "$MOUNTED_VERSION" != "$VERSION" ]; then

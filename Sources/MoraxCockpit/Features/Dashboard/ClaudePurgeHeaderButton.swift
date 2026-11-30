@@ -21,9 +21,9 @@ struct ClaudePurgeHeaderButton: View {
                         .font(.system(size: 10, weight: .bold))
                 }
                 ViewThatFits(in: .horizontal) {
-                    label(isPurging ? "Purge en cours…" : estimateModel.estimate.buttonTitle)
-                    label(isPurging ? "Purge en cours…" : "Libérer l'espace")
-                    label(isPurging ? "Purge…" : "Libérer")
+                    label(isPurging ? String(localized: "Purge en cours…") : estimateModel.estimate.buttonTitle)
+                    label(isPurging ? String(localized: "Purge en cours…") : String(localized: "Libérer l'espace"))
+                    label(isPurging ? String(localized: "Purge…") : String(localized: "Libérer"))
                     label("Purge")
                 }
             }

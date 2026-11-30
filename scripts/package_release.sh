@@ -20,6 +20,8 @@
 #   MORAX_VERSION          override the version from ./VERSION
 #   MORAX_BUILD            override the generated build number
 #   ALLOW_UNNOTARIZED      set to 1 to produce a local ad-hoc unnotarized test build
+#   MORAX_SPARKLE_KEY_FILE private EdDSA key file signing the Sparkle appcast
+#                          (required for Developer ID builds, never printed)
 
 set -euo pipefail
 
@@ -50,6 +52,18 @@ echo "=========================================================="
 release_info "Step 1/6: Running preflight assertions..."
 "$SCRIPT_DIR/release-preflight.sh"
 
+# A Developer ID build is a public release: it must carry the real Sparkle public key and
+# ship a signed appcast, or the people who install it could never be updated in-app.
+# Checked before the long build. Ad-hoc test builds keep the placeholder.
+SPARKLE_KEY_FILE="${MORAX_SPARKLE_KEY_FILE:-}"
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    is_sparkle_public_key "$(sparkle_public_key || true)" \
+        || release_fail "Config/sparkle-public-ed-key.txt holds no Sparkle public key: a Developer ID release would never update. Generate the key pair first (docs/DISTRIBUTION.md §7)."
+    [ -n "$SPARKLE_KEY_FILE" ] && [ -f "$SPARKLE_KEY_FILE" ] \
+        || release_fail "MORAX_SPARKLE_KEY_FILE must name the private EdDSA key file to sign the appcast (docs/DISTRIBUTION.md §7)."
+    release_ok "Sparkle public key and private key file present"
+fi
+
 # -----------------------------------------------------------------------------
 # Step 2 & 3/6 — Build, Assemble and Sign Application Bundles
 # -----------------------------------------------------------------------------
@@ -70,10 +84,10 @@ cleanup_staging() {
 }
 trap cleanup_staging EXIT
 
+# Only the main app ships: it carries its own menu bar extra and is the one Sparkle updates.
+# "Morax Garage Menu.app" stays a from-source extra (install.sh), never in the public DMG,
+# where it would be left behind at its old version by every in-app update.
 cp -R "$APP_PATH" "$STAGING/"
-if [ -d "$DIST_DIR/$APP_NAME Menu.app" ]; then
-    cp -R "$DIST_DIR/$APP_NAME Menu.app" "$STAGING/"
-fi
 ln -s /Applications "$STAGING/Applications"
 
 cat > "$STAGING/LISEZ-MOI.txt" <<EOF
@@ -138,6 +152,20 @@ else
     NOTARIZED=false
     STAPLED=false
     release_info "Skipping Apple notarization (no notary profile or identity is ad-hoc)."
+fi
+
+# The appcast signs the final, stapled DMG: stapling changes its bytes.
+APPCAST_PATH="$RELEASE_DIR/appcast.xml"
+rm -f "$APPCAST_PATH"
+# Only a notarized DMG gets an appcast: the feed is "latest", so an appcast for an ad-hoc
+# build (key file present, Apple secrets missing) would push a DMG Gatekeeper blocks.
+if [ "$NOTARIZED" != "true" ]; then
+    release_info "Not notarized: no appcast for this build, in-app updates will not offer it."
+elif [ -n "$SPARKLE_KEY_FILE" ]; then
+    release_info "Writing the signed Sparkle appcast..."
+    MORAX_VERSION="$VERSION" MORAX_SPARKLE_KEY_FILE="$SPARKLE_KEY_FILE" "$SCRIPT_DIR/make-appcast.sh"
+else
+    release_fail "Notarized build without MORAX_SPARKLE_KEY_FILE: it would ship without an appcast."
 fi
 
 # -----------------------------------------------------------------------------
@@ -222,4 +250,9 @@ echo "  Signed By : $SIGNED_BY"
 echo "  Notarized : $NOTARIZED"
 echo "  Stapled   : $STAPLED"
 echo "  Manifest  : $RELEASE_DIR/release.json"
+if [ -f "$APPCAST_PATH" ]; then
+    echo "  Appcast   : $APPCAST_PATH"
+else
+    echo "  Appcast   : none (not notarized)"
+fi
 echo "=========================================================="

@@ -45,15 +45,15 @@ public struct AIDevSpaceScanner: Sendable {
         let isInUse = usage?.isInUse(artefact: folder, project: folder) ?? true
         return [SpaceSuggestion(
             id: "aidev_claude_vm_bundles",
-            title: "Machines virtuelles Claude (vm_bundles)",
+            title: String(localized: "Machines virtuelles Claude (vm_bundles)"),
             subtitle: folder.path,
             source: .aiDev,
             sizeBytes: footprint.bytes,
             itemCount: 1,
             riskTier: isInUse ? .blocked : .destructive,
             riskReason: isInUse
-                ? "Protégé : Claude utilise cette machine virtuelle en ce moment."
-                : "Machine virtuelle de Claude (Cowork). Elle se retélécharge, mais la supprimer reste à décider : à examiner dans le Finder.",
+                ? String(localized: "Protégé : Claude utilise cette machine virtuelle en ce moment.")
+                : String(localized: "Machine virtuelle de Claude (Cowork). Elle se retélécharge, mais la supprimer reste à décider : à examiner dans le Finder."),
             urls: [folder],
             actionKind: .revealInFinder,
             lastModifiedDate: footprint.newestModification

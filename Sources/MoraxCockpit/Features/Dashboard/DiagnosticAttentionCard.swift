@@ -8,7 +8,7 @@ struct DiagnosticAttentionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label(diagnostics.findings.isEmpty ? "Diagnostic système" : "Points d'attention",
+                Label(diagnostics.findings.isEmpty ? String(localized: "Diagnostic système") : String(localized: "Points d'attention"),
                       systemImage: diagnostics.findings.isEmpty ? "checkmark.shield" : "exclamationmark.shield")
                     .font(.system(size: 14, weight: .bold, design: .rounded))
                     .foregroundStyle(diagnostics.findings.isEmpty ? MoraxTheme.successGreen : MoraxTheme.warningAmber)
@@ -37,7 +37,7 @@ struct DiagnosticAttentionCard: View {
             }
 
             if diagnostics.findings.isEmpty {
-                Text(diagnostics.historyAvailable ? "Aucune anomalie détectée : tout fonctionne normalement." : "Observation en cours : données historiques insuffisantes pour établir un diagnostic.")
+                Text(diagnostics.historyAvailable ? String(localized: "Aucune anomalie détectée : tout fonctionne normalement.") : String(localized: "Observation en cours : données historiques insuffisantes pour établir un diagnostic."))
                     .font(.system(size: 12))
                     .foregroundStyle(MoraxTheme.textSecondary)
             } else {
@@ -55,9 +55,10 @@ struct DiagnosticAttentionCard: View {
 
     private var statusText: String {
         if diagnostics.findings.isEmpty {
-            return diagnostics.historyAvailable ? "OK" : "HISTORIQUE LIMITÉ"
+            return diagnostics.historyAvailable ? "OK" : String(localized: "HISTORIQUE LIMITÉ")
         }
-        return String(diagnostics.findings.count) + " SIGNAL" + (diagnostics.findings.count == 1 ? "" : "S")
+        let count = diagnostics.findings.count
+        return count == 1 ? String(localized: "\(count) SIGNAL") : String(localized: "\(count) SIGNALS")
     }
 
     private func findingRow(_ finding: DiagnosticFinding) -> some View {
@@ -189,20 +190,20 @@ struct DiagnosticAttentionCard: View {
 
     private func actionTitle(_ action: DiagnosticAction) -> String {
         switch action {
-        case .inspect: "Inspecter"
-        case .showDetails: "Détails"
-        case .openStorageMap: "Carte de stockage"
-        case .reviewApplications: "Voir l'application"
-        case .none: "Aucune action"
+        case .inspect: String(localized: "Inspecter")
+        case .showDetails: String(localized: "Détails")
+        case .openStorageMap: String(localized: "Carte de stockage")
+        case .reviewApplications: String(localized: "Voir l'application")
+        case .none: String(localized: "Aucune action")
         }
     }
 
     private func confidenceText(_ confidence: DiagnosticConfidence) -> String {
         switch confidence {
-        case .insufficientData: "Données insuffisantes"
-        case .low: "Faible"
-        case .medium: "Modéré"
-        case .high: "Élevé"
+        case .insufficientData: String(localized: "Données insuffisantes")
+        case .low: String(localized: "Faible")
+        case .medium: String(localized: "Modéré")
+        case .high: String(localized: "Élevé")
         }
     }
 }

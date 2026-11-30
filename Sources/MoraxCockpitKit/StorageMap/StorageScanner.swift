@@ -267,7 +267,7 @@ public final class StorageScanner: @unchecked Sendable {
 
                 // The Data volume, already walked through its firmlinks.
                 if isDir && Self.isFirmlinkDuplicate(path: rawPath, scanRootPath: rootCanonicalPath) {
-                    let message = "Déjà parcouru via les firmlinks (/Users, /Applications, /Library)"
+                    let message = String(localized: "Déjà parcouru via les firmlinks (/Users, /Applications, /Library)")
                     record(.volumeBoundary, path: rawPath, message: message)
                     childrenNodes.append(StorageNode(
                         url: itemURL,

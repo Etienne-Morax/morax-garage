@@ -65,7 +65,7 @@ public struct NetworkTelemetryCard: View {
                     rateString: formatRate(snapshot.downloadBytesPerSecond),
                     icon: "arrow.down.circle.fill",
                     gradientColors: [MoraxTheme.electricCyan, MoraxTheme.electricBlue],
-                    accessibilityLabel: "Débit descendant global: \(formatRate(snapshot.downloadBytesPerSecond))"
+                    accessibilityLabel: String(localized: "Débit descendant global: \(formatRate(snapshot.downloadBytesPerSecond))")
                 )
                 
                 // Upload Tile (Purple -> Fuchsia)
@@ -74,7 +74,7 @@ public struct NetworkTelemetryCard: View {
                     rateString: formatRate(snapshot.uploadBytesPerSecond),
                     icon: "arrow.up.circle.fill",
                     gradientColors: [MoraxTheme.vividPurple, MoraxTheme.hotPink],
-                    accessibilityLabel: "Débit montant global: \(formatRate(snapshot.uploadBytesPerSecond))"
+                    accessibilityLabel: String(localized: "Débit montant global: \(formatRate(snapshot.uploadBytesPerSecond))")
                 )
             }
             

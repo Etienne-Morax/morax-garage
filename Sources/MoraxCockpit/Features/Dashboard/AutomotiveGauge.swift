@@ -107,7 +107,7 @@ public struct AutomotiveGauge: View {
                 return isDark
                     ? [Color(hex: "#00E5FF"), Color(hex: "#38BDF8")]
                     : [Color(hex: "#0369A1"), Color(hex: "#0284C7")]
-            } else if config.title.contains("Memory") || config.title.contains("RAM") {
+            } else if config.title.contains("Memory") || config.title.contains("RAM") || config.title.localizedCaseInsensitiveContains("mémoire") {
                 return isDark
                     ? [Color(hex: "#A855F7"), Color(hex: "#EC4899")]
                     : [Color(hex: "#7E22CE"), Color(hex: "#BE185D")]
@@ -478,7 +478,7 @@ public struct UnavailableGaugePlaceholder: View {
     
     public init(
         title: String = "System Power",
-        reason: String = "macmon requis",
+        reason: String = String(localized: "macmon requis"),
         iconName: String = "bolt.slash",
         style: CockpitGaugeStyle = .standard
     ) {

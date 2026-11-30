@@ -83,7 +83,7 @@ struct ScannerCardButton: View {
             HStack(spacing: 6) {
                 ProgressView()
                     .controlSize(.mini)
-                Text(cleanupState.estimationProgressText.isEmpty ? "Estimation en cours..." : cleanupState.estimationProgressText)
+                Text(cleanupState.estimationProgressText.isEmpty ? String(localized: "Estimation en cours...") : cleanupState.estimationProgressText)
                     .font(.caption2.monospaced())
                     .foregroundStyle(MoraxTheme.infoBlue)
                     .lineLimit(1)
@@ -99,7 +99,7 @@ struct ScannerCardButton: View {
                     .font(.caption2)
                     .foregroundStyle(MoraxTheme.textMuted)
                 
-                Text("\(summary.itemCount) élément\(summary.itemCount == 1 ? "" : "s")")
+                Text(summary.itemCount == 1 ? String(localized: "1 élément") : String(localized: "\(summary.itemCount) éléments"))
                     .font(.caption2)
                     .foregroundStyle(MoraxTheme.textSecondary)
                 
@@ -114,7 +114,7 @@ struct ScannerCardButton: View {
                 if scanner == .all {
                     let (available, total) = cleanupState.coverageSummary
                     if available < total {
-                        Text("(\(available)/\(total) estimés · \(total - available) manquant\(total - available == 1 ? "" : "s"))")
+                        Text(total - available == 1 ? String(localized: "(\(available)/\(total) estimés · 1 manquant)") : String(localized: "(\(available)/\(total) estimés · \(total - available) manquants)"))
                             .font(.caption2)
                             .foregroundStyle(MoraxTheme.warningAmber)
                     }
@@ -173,16 +173,16 @@ struct ScannerCardButton: View {
     private func relativeDateString(for date: Date) -> String {
         let seconds = Date().timeIntervalSince(date)
         if seconds < 60 {
-            return "À l'instant"
+            return String(localized: "À l'instant")
         } else if seconds < 3600 {
             let mins = max(1, Int(seconds / 60))
-            return "il y a \(mins) min"
+            return String(localized: "il y a \(mins) min")
         } else if seconds < 86400 {
             let hours = Int(seconds / 3600)
-            return "il y a \(hours) h"
+            return String(localized: "il y a \(hours) h")
         } else {
             let days = Int(seconds / 86400)
-            return "il y a \(days) j"
+            return String(localized: "il y a \(days) j")
         }
     }
 }

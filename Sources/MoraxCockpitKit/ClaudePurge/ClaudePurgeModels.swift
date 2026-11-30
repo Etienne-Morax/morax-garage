@@ -25,44 +25,44 @@ public enum ClaudePurgeCategory: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .idleWorktreeArtifacts: return "Worktrees Claude inactifs"
-        case .recentWorktreeArtifacts: return "Worktrees Claude utilisés récemment"
-        case .idleProjectArtifacts: return "Projets inactifs"
-        case .recentProjectArtifacts: return "Projets utilisés récemment"
-        case .simulators: return "Simulateurs iOS éteints"
-        case .deviceSupport: return "Symboles des appareils iOS"
-        case .claudeCodeVersions: return "Anciennes versions de Claude Code"
+        case .idleWorktreeArtifacts: return String(localized: "Worktrees Claude inactifs")
+        case .recentWorktreeArtifacts: return String(localized: "Worktrees Claude utilisés récemment")
+        case .idleProjectArtifacts: return String(localized: "Projets inactifs")
+        case .recentProjectArtifacts: return String(localized: "Projets utilisés récemment")
+        case .simulators: return String(localized: "Simulateurs iOS éteints")
+        case .deviceSupport: return String(localized: "Symboles des appareils iOS")
+        case .claudeCodeVersions: return String(localized: "Anciennes versions de Claude Code")
         case .derivedData: return "DerivedData Xcode"
-        case .toolCaches: return "Caches des outils de dev"
-        case .appCaches: return "Caches d'applications"
-        case .photoPreviews: return "Aperçus Lightroom et Capture One"
+        case .toolCaches: return String(localized: "Caches des outils de dev")
+        case .appCaches: return String(localized: "Caches d'applications")
+        case .photoPreviews: return String(localized: "Aperçus Lightroom et Capture One")
         }
     }
 
     public var detail: String {
         switch self {
         case .idleWorktreeArtifacts:
-            return "node_modules, .next, .build… des worktrees en réserve ou sans activité depuis 24 h. Réinstallés au prochain build."
+            return String(localized: "node_modules, .next, .build… des worktrees en réserve ou sans activité depuis 24 h. Réinstallés au prochain build.")
         case .recentWorktreeArtifacts:
-            return "Mêmes dossiers, dans des worktrees actifs ces dernières 24 h : la session devra réinstaller ses dépendances."
+            return String(localized: "Mêmes dossiers, dans des worktrees actifs ces dernières 24 h : la session devra réinstaller ses dépendances.")
         case .idleProjectArtifacts:
-            return "node_modules, .build, .venv… ignorés par git dans vos projets sans activité depuis 24 h. Réinstallés au prochain build."
+            return String(localized: "node_modules, .build, .venv… ignorés par git dans vos projets sans activité depuis 24 h. Réinstallés au prochain build.")
         case .recentProjectArtifacts:
-            return "Mêmes dossiers, dans des projets actifs ces dernières 24 h : il faudra réinstaller les dépendances."
+            return String(localized: "Mêmes dossiers, dans des projets actifs ces dernières 24 h : il faudra réinstaller les dépendances.")
         case .simulators:
-            return "Remise à zéro des simulateurs éteints (apps de test, données). Les simulateurs restent disponibles."
+            return String(localized: "Remise à zéro des simulateurs éteints (apps de test, données). Les simulateurs restent disponibles.")
         case .deviceSupport:
-            return "Symboles copiés par Xcode depuis chaque iPhone ou iPad branché, inutilisés depuis 24 h. Recopiés à la prochaine connexion."
+            return String(localized: "Symboles copiés par Xcode depuis chaque iPhone ou iPad branché, inutilisés depuis 24 h. Recopiés à la prochaine connexion.")
         case .claudeCodeVersions:
-            return "Binaires de versions remplacées. Gardées : la version du lanceur, la plus récente et celles qu'une session exécute encore."
+            return String(localized: "Binaires de versions remplacées. Gardées : la version du lanceur, la plus récente et celles qu'une session exécute encore.")
         case .derivedData:
-            return "Produits de build Xcode inchangés depuis 1 h. Reconstruits au prochain build."
+            return String(localized: "Produits de build Xcode inchangés depuis 1 h. Reconstruits au prochain build.")
         case .toolCaches:
-            return "Téléchargements npm, uv, pip, Yarn, Homebrew, CocoaPods, SwiftPM et anciens navigateurs Playwright. Retéléchargés au besoin."
+            return String(localized: "Téléchargements npm, uv, pip, Yarn, Homebrew, CocoaPods, SwiftPM et anciens navigateurs Playwright. Retéléchargés au besoin.")
         case .appCaches:
-            return "Aftershoot, Antigravity, CapCut, Camera Raw, mises à jour Google. Recréés par chaque app, jamais vidés tant qu'elle est ouverte."
+            return String(localized: "Aftershoot, Antigravity, CapCut, Camera Raw, mises à jour Google. Recréés par chaque app, jamais vidés tant qu'elle est ouverte.")
         case .photoPreviews:
-            return "Recalculés depuis les originaux. Si les originaux sont sur un disque débranché, vignettes grises jusqu'à son retour."
+            return String(localized: "Recalculés depuis les originaux. Si les originaux sont sur un disque débranché, vignettes grises jusqu'à son retour.")
         }
     }
 

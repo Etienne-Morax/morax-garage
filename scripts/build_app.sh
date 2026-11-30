@@ -44,6 +44,19 @@ if [ -n "$MORAX_ONE_CLIENT_ID" ]; then
     </array>"
 fi
 
+# Sparkle (updates of the public build). The feed is fixed; the public EdDSA key is read
+# from Config/sparkle-public-ed-key.txt and only written to Info.plist when it is a real
+# key: with the placeholder the app keeps its GitHub release check and Sparkle stays off.
+SPARKLE_FEED_URL="https://github.com/Etienne-Morax/morax-garage/releases/latest/download/appcast.xml"
+SPARKLE_KEY_PLIST=""
+if SPARKLE_PUBLIC_KEY="$(sparkle_public_key)" && is_sparkle_public_key "$SPARKLE_PUBLIC_KEY"; then
+    SPARKLE_KEY_PLIST="<key>SUPublicEDKey</key>
+    <string>$SPARKLE_PUBLIC_KEY</string>"
+    release_info "Sparkle updates enabled (public EdDSA key configured)."
+else
+    release_info "Sparkle public key is a placeholder: in-app updates stay off in this build."
+fi
+
 release_info "Building Morax Garage $VERSION ($BUILD_NUMBER) in Release mode (${BUILD_ARCHS[*]})..."
 cd "$PROJECT_ROOT"
 arm64_slice_dir=""
@@ -82,6 +95,38 @@ done
 
 BUILD_DIR="$UNIVERSAL_DIR"
 
+# SwiftPM copies the Sparkle xcframework's universal macOS framework next to each slice.
+SPARKLE_FRAMEWORK="$NATIVE_SLICE_DIR/Sparkle.framework"
+[ -d "$SPARKLE_FRAMEWORK" ] || release_fail "Sparkle.framework not found in $NATIVE_SLICE_DIR"
+sparkle_slices="$(lipo -archs "$SPARKLE_FRAMEWORK/Versions/B/Sparkle")"
+for arch in "${BUILD_ARCHS[@]}"; do
+    case " $sparkle_slices " in
+        *" $arch "*) ;;
+        *) release_fail "Sparkle.framework is missing the $arch slice (got: $sparkle_slices)" ;;
+    esac
+done
+
+# Localization: SwiftUI `Text("…")` and `String(localized:)` read the main bundle, so the
+# catalog SwiftPM compiled into the MoraxCockpit resource bundle is copied into each app's
+# own Resources. French is the source language (keys are the French text): its table only
+# needs to exist so a French Mac picks French; other languages fall back to English.
+LOCALIZATION_BUNDLE="$BUILD_DIR/MoraxCockpit_MoraxCockpit.bundle"
+embed_localizations() {
+    local app_resources="$1/Contents/Resources"
+    local table
+    for table in "$LOCALIZATION_BUNDLE"/Contents/Resources/*.lproj "$LOCALIZATION_BUNDLE"/*.lproj; do
+        [ -d "$table" ] && cp -R "$table" "$app_resources/"
+    done
+    mkdir -p "$app_resources/fr.lproj"
+    if [ ! -f "$app_resources/fr.lproj/Localizable.strings" ]; then
+        printf '/* French is the source language: keys are the French text. */\n' > "$app_resources/fr.lproj/Localizable.strings"
+    fi
+    if [ ! -s "$app_resources/en.lproj/Localizable.strings" ]; then
+        release_fail "$(basename "$1") has no English strings table (expected Localizable.xcstrings compiled into $LOCALIZATION_BUNDLE)"
+    fi
+    release_ok "$(basename "$1"): localizations $(cd "$app_resources" && ls -d *.lproj | tr '\n' ' ')"
+}
+
 release_info "Preparing output directory..."
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
@@ -111,6 +156,17 @@ chmod +x "$MAIN_APP/Contents/MacOS/MoraxCockpit"
 # Copy Icon
 cp "$DIST_DIR/AppIcon.icns" "$MAIN_APP/Contents/Resources/AppIcon.icns"
 
+# Embed Sparkle (ditto keeps the framework's Versions symlinks). The executable finds it
+# through the @executable_path/../Frameworks rpath set in Package.swift.
+mkdir -p "$MAIN_APP/Contents/Frameworks"
+ditto "$SPARKLE_FRAMEWORK" "$MAIN_APP/Contents/Frameworks/Sparkle.framework"
+# Matched in the shell: `otool | grep -q` trips pipefail when grep exits early.
+main_load_commands="$(otool -l "$MAIN_APP/Contents/MacOS/MoraxCockpit")"
+if [[ "$main_load_commands" != *"path @executable_path/../Frameworks "* ]]; then
+    release_fail "MoraxCockpit has no @executable_path/../Frameworks rpath: it would not find Sparkle.framework"
+fi
+release_ok "Sparkle.framework embedded ($sparkle_slices)"
+
 # Copy SPM Resource Bundles
 for bundle in "$BUILD_DIR"/*.bundle; do
     if [ -d "$bundle" ]; then
@@ -118,6 +174,8 @@ for bundle in "$BUILD_DIR"/*.bundle; do
         cp -R "$bundle" "$MAIN_APP/Contents/Resources/"
     fi
 done
+
+embed_localizations "$MAIN_APP"
 
 # Create PkgInfo
 printf 'APPL????' > "$MAIN_APP/Contents/PkgInfo"
@@ -130,6 +188,11 @@ cat << EOF > "$MAIN_APP/Contents/Info.plist"
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>fr</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>MoraxCockpit</string>
     <key>CFBundleIconFile</key>
@@ -161,6 +224,12 @@ cat << EOF > "$MAIN_APP/Contents/Info.plist"
 
     <!-- Optional Morax One link: client id and, when set, the moraxgarage:// redirect scheme -->
     $MORAX_ONE_URL_TYPES
+    <!-- Sparkle: the feed is always set, the key only when configured (see above) -->
+    <key>SUFeedURL</key>
+    <string>$SPARKLE_FEED_URL</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    $SPARKLE_KEY_PLIST
     <key>MoraxOneClientID</key>
     <string>$MORAX_ONE_CLIENT_ID</string>
     
@@ -200,6 +269,8 @@ for bundle in "$BUILD_DIR"/*.bundle; do
     fi
 done
 
+embed_localizations "$MENU_APP"
+
 printf 'APPL????' > "$MENU_APP/Contents/PkgInfo"
 
 cat << EOF > "$MENU_APP/Contents/Info.plist"
@@ -209,6 +280,11 @@ cat << EOF > "$MENU_APP/Contents/Info.plist"
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>fr</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>MoraxCockpitMenu</string>
     <key>CFBundleIconFile</key>
@@ -258,12 +334,20 @@ done
 release_info "Codesigning application bundles..."
 xattr -cr "$MAIN_APP"
 xattr -cr "$MENU_APP"
-CODESIGN_FLAGS=(--force --deep --sign "$SIGN_IDENTITY" --timestamp=none)
+# Inside-out, never --deep: Sparkle's helpers are signed one by one (as Sparkle documents),
+# the Downloader keeping its entitlements, then the framework, then each app.
+CODESIGN_FLAGS=(--force --sign "$SIGN_IDENTITY" --timestamp=none)
 if [ "$SIGN_IDENTITY" != "-" ]; then
     # Hardened runtime and secure timestamp are required for notarization
-    CODESIGN_FLAGS=(--force --deep --sign "$SIGN_IDENTITY" --options runtime --timestamp)
+    CODESIGN_FLAGS=(--force --sign "$SIGN_IDENTITY" --options runtime --timestamp)
 fi
 
+SPARKLE_IN_APP="$MAIN_APP/Contents/Frameworks/Sparkle.framework"
+codesign "${CODESIGN_FLAGS[@]}" "$SPARKLE_IN_APP/Versions/B/XPCServices/Installer.xpc"
+codesign "${CODESIGN_FLAGS[@]}" --preserve-metadata=entitlements "$SPARKLE_IN_APP/Versions/B/XPCServices/Downloader.xpc"
+codesign "${CODESIGN_FLAGS[@]}" "$SPARKLE_IN_APP/Versions/B/Autoupdate"
+codesign "${CODESIGN_FLAGS[@]}" "$SPARKLE_IN_APP/Versions/B/Updater.app"
+codesign "${CODESIGN_FLAGS[@]}" "$SPARKLE_IN_APP"
 codesign "${CODESIGN_FLAGS[@]}" "$MAIN_APP"
 codesign "${CODESIGN_FLAGS[@]}" "$MENU_APP"
 

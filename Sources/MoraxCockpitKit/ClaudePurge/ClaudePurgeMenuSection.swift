@@ -47,14 +47,14 @@ public struct ClaudePurgeMenuSection: View {
                 .controlSize(.small)
             }
         } else {
-            dismissible("Rien de lourd à libérer.")
+            dismissible(String(localized: "Rien de lourd à libérer."))
         }
     }
 
     @ViewBuilder
     private var outcome: some View {
         if let result = model.result {
-            let failures = result.failures.isEmpty ? "" : " · \(result.failures.count) laissé(s) en place"
+            let failures = result.failures.isEmpty ? "" : String(localized: " · \(result.failures.count) laissé(s) en place")
             dismissible("🧹 \(result.gainLine)\(failures)")
         }
     }

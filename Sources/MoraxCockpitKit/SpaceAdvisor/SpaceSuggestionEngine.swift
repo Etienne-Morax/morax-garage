@@ -219,7 +219,7 @@ public struct SpaceSuggestionEngine: Sendable {
             let sampleNames = sortedBySize.prefix(3).map(\.name).joined(separator: ", ")
             let subtitle = items.count == 1
                 ? sortedBySize[0].path
-                : "\(items.count) éléments (\(sampleNames)\(items.count > 3 ? "…" : ""))"
+                : String(localized: "\(items.count) éléments (\(sampleNames)\(items.count > 3 ? "…" : ""))")
 
             let suggestion = SpaceSuggestion(
                 id: "cleanup_\(category.id)",
@@ -309,27 +309,29 @@ public struct SpaceSuggestionEngine: Sendable {
 
             if isCloud {
                 tier = .destructive
-                reason = "Fichier synchronisé iCloud Drive — le mettre à la Corbeille le supprime sur tous vos appareils."
+                reason = String(localized: "Fichier synchronisé iCloud Drive — le mettre à la Corbeille le supprime sur tous vos appareils.")
             } else if archiveExts.contains(ext) && InstallerScanner.wasDownloaded(node.url) {
                 tier = .rebuildCost
-                reason = "Installeur ou image disque téléchargé — peut être re-téléchargé si nécessaire."
+                reason = String(localized: "Installeur ou image disque téléchargé — peut être re-téléchargé si nécessaire.")
             } else if archiveExts.contains(ext) {
                 tier = .destructive
-                reason = "Image disque ou paquet créé sur ce Mac (sauvegarde, volume chiffré…) — aucun téléchargement pour le remplacer."
+                reason = String(localized: "Image disque ou paquet créé sur ce Mac (sauvegarde, volume chiffré…) — aucun téléchargement pour le remplacer.")
             } else {
                 tier = .destructive
-                reason = "Fichier personnel volumineux — aucun cache ne le régénérera après vidage de la Corbeille."
+                reason = String(localized: "Fichier personnel volumineux — aucun cache ne le régénérera après vidage de la Corbeille.")
             }
 
             let ageLabel: String
             if entry.ageDays >= 365 {
                 let years = entry.ageDays / 365
-                ageLabel = "Inutilisé depuis \(years) an\(years > 1 ? "s" : "")"
+                ageLabel = years > 1
+                    ? String(localized: "Inutilisé depuis \(years) ans")
+                    : String(localized: "Inutilisé depuis \(years) an")
             } else if entry.isStale {
                 let months = max(1, entry.ageDays / 30)
-                ageLabel = "Modifié il y a \(months) mois"
+                ageLabel = String(localized: "Modifié il y a \(months) mois")
             } else {
-                ageLabel = "Fichier volumineux"
+                ageLabel = String(localized: "Fichier volumineux")
             }
 
             let parentPath = node.url.deletingLastPathComponent().path
@@ -356,13 +358,13 @@ public struct SpaceSuggestionEngine: Sendable {
             .filter { $0.reclaimableBytes >= minAIModelBytes }
             .sorted { $0.reclaimableBytes > $1.reclaimableBytes }
             .map { model in
-                var subtitle = "\(model.provider.displayName)\(model.sharesLayers ? " • couches partagées exclues" : "")"
+                var subtitle = model.provider.displayName + (model.sharesLayers ? String(localized: " • couches partagées exclues") : "")
                 if model.provider == .huggingFace {
-                    subtitle += " • dernier accès connu : \(AIDevAge.label(since: model.lastAccessDate ?? model.modifiedDate, now: now))"
+                    subtitle += String(localized: " • dernier accès connu : \(AIDevAge.label(since: model.lastAccessDate ?? model.modifiedDate, now: now))")
                 }
                 let suggestion = SpaceSuggestion(
                     id: "ai_\(model.id)",
-                    title: "Modèle IA : \(model.name)",
+                    title: String(localized: "Modèle IA : \(model.name)"),
                     subtitle: subtitle,
                     source: .aiModels,
                     sizeBytes: model.reclaimableBytes,
@@ -396,23 +398,23 @@ public struct SpaceSuggestionEngine: Sendable {
                 if let lastUsed = app.lastUsedDate {
                     let days = max(0, calendar.dateComponents([.day], from: lastUsed, to: now).day ?? 0)
                     if days >= staleDays {
-                        ageInfo = "Modifiée il y a \(max(1, days / 30)) mois"
+                        ageInfo = String(localized: "Modifiée il y a \(max(1, days / 30)) mois")
                     } else {
-                        ageInfo = "Application volumineuse"
+                        ageInfo = String(localized: "Application volumineuse")
                     }
                 } else {
-                    ageInfo = "Application volumineuse"
+                    ageInfo = String(localized: "Application volumineuse")
                 }
 
                 let suggestion = SpaceSuggestion(
                     id: "app_\(app.id)",
-                    title: "Application : \(app.name)",
+                    title: String(localized: "Application : \(app.name)"),
                     subtitle: "\(ageInfo) • \(app.bundleURL.path)",
                     source: .unusedApps,
                     sizeBytes: app.sizeBytes,
                     itemCount: 1,
                     riskTier: .rebuildCost,
-                    riskReason: "Ouvrir dans l'onglet Applications pour désinstaller proprement avec Pearcleaner et supprimer les restes.",
+                    riskReason: String(localized: "Ouvrir dans l'onglet Applications pour désinstaller proprement avec Pearcleaner et supprimer les restes."),
                     urls: [app.bundleURL],
                     actionKind: .openInTab(tabID: "apps"),
                     targetTabID: "apps",

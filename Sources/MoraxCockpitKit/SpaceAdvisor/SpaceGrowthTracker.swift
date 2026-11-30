@@ -23,16 +23,16 @@ public struct SpaceHotspot: Sendable, Equatable, Codable, Identifiable {
     ) -> [SpaceHotspot] {
         func inHome(_ relative: String) -> String { home.appendingPathComponent(relative).path }
         return [
-            SpaceHotspot(id: "claude-scratchpads", title: "Scratchpads Claude (/private/tmp)", path: "/private/tmp/claude-\(uid)"),
+            SpaceHotspot(id: "claude-scratchpads", title: String(localized: "Scratchpads Claude (/private/tmp)"), path: "/private/tmp/claude-\(uid)"),
             SpaceHotspot(id: "codex", title: "~/.codex", path: inHome(".codex")),
-            SpaceHotspot(id: "superpowers", title: "Archive des conversations (~/.config/superpowers)", path: inHome(".config/superpowers")),
+            SpaceHotspot(id: "superpowers", title: String(localized: "Archive des conversations (~/.config/superpowers)"), path: inHome(".config/superpowers")),
             SpaceHotspot(id: "claude-vm-bundles", title: "VM Claude (vm_bundles)", path: inHome("Library/Application Support/Claude/vm_bundles")),
-            SpaceHotspot(id: "colima", title: "Disques Colima (~/.colima)", path: inHome(".colima")),
+            SpaceHotspot(id: "colima", title: String(localized: "Disques Colima (~/.colima)"), path: inHome(".colima")),
             SpaceHotspot(id: "pnpm", title: "Store pnpm", path: inHome("Library/pnpm")),
             SpaceHotspot(id: "claude-home", title: "~/.claude", path: inHome(".claude")),
             SpaceHotspot(id: "dot-cache", title: "~/.cache (Hugging Face, uv…)", path: inHome(".cache")),
             SpaceHotspot(id: "library-caches", title: "~/Library/Caches", path: inHome("Library/Caches")),
-            SpaceHotspot(id: "trash", title: "Corbeille", path: inHome(".Trash")),
+            SpaceHotspot(id: "trash", title: String(localized: "Corbeille"), path: inHome(".Trash")),
             SpaceHotspot(id: swapId, title: "Swap", path: nil)
         ]
     }

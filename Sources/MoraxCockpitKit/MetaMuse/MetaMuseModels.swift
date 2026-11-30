@@ -28,11 +28,11 @@ public enum MetaMuseState: Sendable, Equatable {
 
     public var statusBadgeText: String {
         switch self {
-        case .loading: return "Chargement..."
+        case .loading: return String(localized: "Chargement...")
         case .live: return "Live"
-        case .stale: return "Périmé"
-        case .unavailable: return "Indisponible"
-        case .error: return "Erreur"
+        case .stale: return String(localized: "Périmé")
+        case .unavailable: return String(localized: "Indisponible")
+        case .error: return String(localized: "Erreur")
         }
     }
 }
@@ -130,21 +130,22 @@ public struct MetaMuseSnapshot: Sendable, Equatable, Identifiable {
     }
 
     public func lastActivityLabel(at now: Date = Date()) -> String {
-        guard let last = lastActivityAt else { return "Aucune session" }
+        guard let last = lastActivityAt else { return String(localized: "Aucune session") }
         let seconds = max(0, now.timeIntervalSince(last))
         if seconds < 60 {
-            return "à l’instant"
+            return String(localized: "à l’instant")
         } else if seconds < 3_600 {
-            return "il y a \(Int(seconds / 60)) min"
+            return String(localized: "il y a \(Int(seconds / 60)) min")
         } else if seconds < 86_400 {
-            return "il y a \(Int(seconds / 3_600)) h"
+            return String(localized: "il y a \(Int(seconds / 3_600)) h")
         } else {
-            return "il y a \(Int(seconds / 86_400)) j"
+            return String(localized: "il y a \(Int(seconds / 86_400)) j")
         }
     }
 
     public var accessibilityDescription: String {
-        "Muse Code : \(sessionsCount) sessions, \(Self.compact(totalTokens)) tokens, \(formattedSpendUSD) estimés sur 7 jours\(isStale ? ", relevé périmé" : "")"
+        let staleSuffix = isStale ? String(localized: ", relevé périmé") : ""
+        return String(localized: "Muse Code : \(sessionsCount) sessions, \(Self.compact(totalTokens)) tokens, \(formattedSpendUSD) estimés sur 7 jours\(staleSuffix)")
     }
 }
 
@@ -169,14 +170,14 @@ public struct MetaMuseManualQuota {
     }
 
     public static func updatedLabel(at date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "À renseigner dans Réglages" }
+        guard let date else { return String(localized: "À renseigner dans Réglages") }
         let seconds = max(0, now.timeIntervalSince(date))
         if seconds < 3_600 {
-            return "Relevé manuel • il y a \(max(1, Int(seconds / 60))) min"
+            return String(localized: "Relevé manuel • il y a \(max(1, Int(seconds / 60))) min")
         } else if seconds < 86_400 {
-            return "Relevé manuel • il y a \(Int(seconds / 3_600)) h"
+            return String(localized: "Relevé manuel • il y a \(Int(seconds / 3_600)) h")
         }
-        return "Relevé manuel • il y a \(Int(seconds / 86_400)) j"
+        return String(localized: "Relevé manuel • il y a \(Int(seconds / 86_400)) j")
     }
 }
 

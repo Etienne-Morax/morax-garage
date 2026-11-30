@@ -82,7 +82,7 @@ public struct AIModelScanner: Sendable {
             }
             
             let sharedNote = exclusive < total
-                ? " Une partie des couches est partagée avec un autre tag : seuls \(ByteCountFormatter.string(fromByteCount: exclusive, countStyle: .file)) seraient libérés."
+                ? String(localized: " Une partie des couches est partagée avec un autre tag : seuls \(ByteCountFormatter.string(fromByteCount: exclusive, countStyle: .file)) seraient libérés.")
                 : ""
             
             return AIModelItem(
@@ -92,7 +92,7 @@ public struct AIModelScanner: Sendable {
                 totalSizeBytes: total,
                 reclaimableBytes: exclusive,
                 modifiedDate: entry.date,
-                details: "Modèle Ollama.\(sharedNote)"
+                details: String(localized: "Modèle Ollama.") + sharedNote
             )
         }
     }
@@ -141,7 +141,7 @@ public struct AIModelScanner: Sendable {
                 totalSizeBytes: size,
                 reclaimableBytes: size,
                 modifiedDate: date,
-                details: "Dépôt du cache Hugging Face.",
+                details: String(localized: "Dépôt du cache Hugging Face."),
                 lastAccessDate: latestAccess(in: directory)
             )
         }
@@ -176,7 +176,7 @@ public struct AIModelScanner: Sendable {
                         totalSizeBytes: size,
                         reclaimableBytes: size,
                         modifiedDate: date,
-                        details: "Modèle téléchargé dans LM Studio."
+                        details: String(localized: "Modèle téléchargé dans LM Studio.")
                     ))
                 }
             }

@@ -53,11 +53,11 @@ public enum MemoryConsumerKind: String, CaseIterable, Sendable, Codable {
 
     public var title: String {
         switch self {
-        case .claudeSession: return "Sessions Claude Code"
+        case .claudeSession: return String(localized: "Sessions Claude Code")
         case .colimaVM: return "VM Colima"
         case .chatGPT: return "ChatGPT"
         case .resolvePython: return "ResolvePy (MCP DaVinci)"
-        case .other: return "Autres"
+        case .other: return String(localized: "Autres")
         }
     }
 }
@@ -86,7 +86,7 @@ public struct MemoryPanelSnapshot: Sendable, Equatable {
 
     /// Same reading as the menu bar's « Pression mémoire » row.
     public var pressureLabel: String {
-        guard let pressureFraction else { return "inconnue" }
+        guard let pressureFraction else { return String(localized: "inconnue") }
         return String(format: "%.0f %%", pressureFraction * 100)
     }
 }

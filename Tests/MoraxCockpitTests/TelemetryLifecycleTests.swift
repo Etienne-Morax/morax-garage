@@ -27,11 +27,11 @@ struct DashboardTelemetryOwnershipTests {
     @Test("dashboard demand adds usage and Higgsfield only when their cards are shown")
     func demandFollowsCardSettings() {
         #expect(DashboardTelemetryDemand.feeds(showUsageQuotas: false, showHiggsfield: false)
-            == [.system, .network, .process])
+            == [.system, .network, .process, .openAICosts, .anthropicCosts, .claudeRateLimits])
         #expect(DashboardTelemetryDemand.feeds(showUsageQuotas: true, showHiggsfield: false)
-            == [.system, .network, .process, .usage, .openAICosts])
+            == [.system, .network, .process, .openAICosts, .anthropicCosts, .claudeRateLimits, .usage])
         #expect(DashboardTelemetryDemand.feeds(showUsageQuotas: true, showHiggsfield: true)
-            == [.system, .network, .process, .usage, .openAICosts, .higgsfield])
+            == [.system, .network, .process, .openAICosts, .anthropicCosts, .claudeRateLimits, .usage, .higgsfield])
     }
 
     @Test("a second acquire under the dashboard id replaces the first, so a narrower writer stops usage")

@@ -102,7 +102,7 @@ public struct AIModelUninstaller: Sendable {
             // No CLI: fall back to the Trash, which at least keeps the removal reversible.
             return removeByTrashing(
                 model,
-                note: "Commande ollama introuvable : les fichiers ont été mis à la corbeille."
+                note: String(localized: "Commande ollama introuvable : les fichiers ont été mis à la corbeille.")
             )
         }
         
@@ -123,7 +123,7 @@ public struct AIModelUninstaller: Sendable {
                 if Self.isServerUnavailable(reason) {
                     return removeByTrashing(
                         model,
-                        note: "Serveur Ollama arrêté : le manifeste et les couches exclusives ont été mis à la corbeille."
+                        note: String(localized: "Serveur Ollama arrêté : le manifeste et les couches exclusives ont été mis à la corbeille.")
                     )
                 }
                 operationLog.append(entry: OperationLogEntry(
@@ -156,7 +156,7 @@ public struct AIModelUninstaller: Sendable {
                 isSuccess: true,
                 reclaimedBytes: model.reclaimableBytes,
                 method: .providerCommand,
-                message: "Retiré par Ollama."
+                message: String(localized: "Retiré par Ollama.")
             )
         } catch {
             return AIModelRemovalResult(
@@ -206,7 +206,7 @@ public struct AIModelUninstaller: Sendable {
             isSuccess: true,
             reclaimedBytes: reclaimed,
             method: .trash,
-            message: note ?? "Déplacé vers la corbeille."
+            message: note ?? String(localized: "Déplacé vers la corbeille.")
         )
     }
 }

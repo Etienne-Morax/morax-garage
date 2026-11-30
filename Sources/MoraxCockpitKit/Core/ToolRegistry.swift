@@ -132,7 +132,7 @@ public final class ToolRegistry: @unchecked Sendable {
             isInstalled: path != nil,
             resolvedPath: path,
             version: version,
-            installCommand: "brew install higgsfield"
+            installCommand: HiggsfieldCLI.installCommand
         )
     }
     

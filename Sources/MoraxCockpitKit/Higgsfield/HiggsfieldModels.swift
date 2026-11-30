@@ -34,16 +34,16 @@ public enum HiggsfieldCreditState: Sendable, Equatable {
     
     public var statusBadgeText: String {
         switch self {
-        case .loading: return "Chargement..."
+        case .loading: return String(localized: "Chargement...")
         case .live: return "Live"
-        case .stale: return "Périmé"
-        case .unauthenticated: return "Non authentifié"
-        case .workspaceRequired: return "Workspace requis"
-        case .cliUnavailable: return "CLI Indisponible"
-        case .timeout: return "Délai dépassé"
-        case .malformedResponse: return "Réponse invalide"
-        case .disabled: return "Désactivé"
-        case .error: return "Erreur"
+        case .stale: return String(localized: "Périmé")
+        case .unauthenticated: return String(localized: "Non authentifié")
+        case .workspaceRequired: return String(localized: "Workspace requis")
+        case .cliUnavailable: return String(localized: "CLI Indisponible")
+        case .timeout: return String(localized: "Délai dépassé")
+        case .malformedResponse: return String(localized: "Réponse invalide")
+        case .disabled: return String(localized: "Désactivé")
+        case .error: return String(localized: "Erreur")
         }
     }
 }
@@ -195,30 +195,31 @@ public struct HiggsfieldCreditSnapshot: Codable, Sendable, Equatable, Identifiab
     }
     
     public var formattedPlan: String {
-        guard let plan = plan, !plan.isEmpty else { return "Standard" }
+        guard let plan = plan, !plan.isEmpty else { return String(localized: "Standard") }
         return plan.capitalized
     }
     
     public var accessibilityDescription: String {
         if credits != nil {
             let formatted = formattedCredits
-            let planStr = plan.map { ", Plan \($0.capitalized)" } ?? ""
-            return "Higgsfield : \(formatted) crédits restants\(planStr)\(isStale ? ", relevé périmé" : "")"
+            let planStr = plan.map { String(localized: ", Plan \($0.capitalized)") } ?? ""
+            let staleStr = isStale ? String(localized: ", relevé périmé") : ""
+            return String(localized: "Higgsfield : \(formatted) crédits restants\(planStr)\(staleStr)")
         } else {
-            return "Higgsfield : crédits indisponibles"
+            return String(localized: "Higgsfield : crédits indisponibles")
         }
     }
     
     public func relativeTimeLabel(at now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince(capturedAt))
         if seconds < 60 {
-            return "à l’instant"
+            return String(localized: "à l’instant")
         } else if seconds < 3_600 {
-            return "il y a \(Int(seconds / 60)) min"
+            return String(localized: "il y a \(Int(seconds / 60)) min")
         } else if seconds < 86_400 {
-            return "il y a \(Int(seconds / 3_600)) h"
+            return String(localized: "il y a \(Int(seconds / 3_600)) h")
         } else {
-            return "il y a \(Int(seconds / 86_400)) j"
+            return String(localized: "il y a \(Int(seconds / 86_400)) j")
         }
     }
 }

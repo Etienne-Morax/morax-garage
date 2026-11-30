@@ -8,11 +8,11 @@ public enum PhotoSyncCopyError: Error, LocalizedError, Equatable {
     public var errorDescription: String? {
         switch self {
         case .sourceMissing(let path):
-            return "Dossier source introuvable : \(path)"
+            return String(localized: "Dossier source introuvable : \(path)")
         case .destinationParentMissing(let path):
-            return "Destination indisponible (disque débranché ?) : \(path)"
+            return String(localized: "Destination indisponible (disque débranché ?) : \(path)")
         case .unsafeDestination(let path):
-            return "Destination refusée : \(path)"
+            return String(localized: "Destination refusée : \(path)")
         }
     }
 }

@@ -119,7 +119,7 @@ public struct PaidSpendCard: View {
                         metadataRow(
                             icon: "checkmark.circle.fill",
                             label: "Statut",
-                            value: "Prêt",
+                            value: String(localized: "Prêt"),
                             accent: MoraxTheme.successGreen
                         )
                     }
@@ -202,7 +202,7 @@ public struct PaidSpendCard: View {
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: dialReadoutMaxWidth)
 
-                    Text(fromBalance ? "DÉPENSÉ" : "COÛT MOIS")
+                    Text(fromBalance ? String(localized: "DÉPENSÉ") : String(localized: "COÛT MOIS"))
                         .font(.system(size: 7.5, weight: .bold, design: .monospaced))
                         .foregroundStyle(isDepleted ? MoraxTheme.oxbloodRed : (isDarkMode ? Color(hex: "#38BDF8") : Color(hex: "#0369A1")))
                 }
@@ -220,7 +220,7 @@ public struct PaidSpendCard: View {
     }
 
     // MARK: - Metadata Row
-    private func metadataRow(icon: String, label: String, value: String, accent: Color) -> some View {
+    private func metadataRow(icon: String, label: LocalizedStringKey, value: String, accent: Color) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 9.5))
@@ -244,14 +244,14 @@ public struct PaidSpendCard: View {
     }
 
     private func accessibilityDescription(amount: Double, currency: String, fromBalance: Bool, isDepleted: Bool) -> String {
-        var parts: [String] = ["\(spend.label) : \(amount.formatted(.currency(code: currency))) dépensé"]
+        var parts: [String] = [String(localized: "\(spend.label) : \(amount.formatted(.currency(code: currency))) dépensé")]
         if let balance = spend.balanceUsd {
-            parts.append("solde restant \(balance.formatted(.currency(code: currency)))")
+            parts.append(String(localized: "solde restant \(balance.formatted(.currency(code: currency)))"))
         }
         if isDepleted {
-            parts.append("crédit épuisé")
+            parts.append(String(localized: "crédit épuisé"))
         }
-        parts.append("\(spend.calls) appels")
+        parts.append(String(localized: "\(spend.calls) appels"))
         return parts.joined(separator: ", ")
     }
 }

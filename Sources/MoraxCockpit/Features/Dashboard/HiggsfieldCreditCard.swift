@@ -133,7 +133,7 @@ public struct HiggsfieldCreditCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     metadataRow(
                         icon: "creditcard",
-                        value: (snapshot?.formattedCredits).map { "\($0) crédits" } ?? "—",
+                        value: (snapshot?.formattedCredits).map { String(localized: "\($0) crédits") } ?? "—",
                         accent: snapshot?.formattedCredits == nil
                             ? MoraxTheme.textMuted
                             : (snapshot?.isStale == true ? MoraxTheme.warningAmber : MoraxTheme.textPrimary)
@@ -317,7 +317,7 @@ public struct HiggsfieldCreditCard: View {
                             showWorkspaceInput.toggle()
                         }
                     }) {
-                        Text(showWorkspaceInput ? "Masquer" : "Changer")
+                        Text(showWorkspaceInput ? String(localized: "Masquer") : String(localized: "Changer"))
                             .font(.system(size: 8.5, weight: .semibold))
                             .foregroundStyle(Color(hex: "#C084FC"))
                     }
@@ -427,25 +427,25 @@ public struct HiggsfieldCreditCard: View {
         let (label, color): (String, Color) = {
             switch state {
             case .live:
-                return ("Live", MoraxTheme.successGreen)
+                return (String(localized: "Live"), MoraxTheme.successGreen)
             case .stale:
-                return ("Périmé", MoraxTheme.warningAmber)
+                return (String(localized: "Périmé"), MoraxTheme.warningAmber)
             case .loading:
-                return ("Chargement", MoraxTheme.infoBlue)
+                return (String(localized: "Chargement"), MoraxTheme.infoBlue)
             case .unauthenticated:
-                return ("Non connecté", MoraxTheme.warningAmber)
+                return (String(localized: "Non connecté"), MoraxTheme.warningAmber)
             case .workspaceRequired:
-                return ("Workspace Requis", MoraxTheme.warningAmber)
+                return (String(localized: "Workspace Requis"), MoraxTheme.warningAmber)
             case .cliUnavailable:
-                return ("CLI Indisponible", MoraxTheme.textMuted)
+                return (String(localized: "CLI Indisponible"), MoraxTheme.textMuted)
             case .timeout:
-                return ("Timeout", MoraxTheme.warningAmber)
+                return (String(localized: "Timeout"), MoraxTheme.warningAmber)
             case .malformedResponse:
-                return ("Réponse invalide", MoraxTheme.neonRose)
+                return (String(localized: "Réponse invalide"), MoraxTheme.neonRose)
             case .disabled:
-                return ("Désactivé", MoraxTheme.textMuted)
+                return (String(localized: "Désactivé"), MoraxTheme.textMuted)
             case .error:
-                return ("Erreur", MoraxTheme.neonRose)
+                return (String(localized: "Erreur"), MoraxTheme.neonRose)
             }
         }()
         
@@ -472,36 +472,26 @@ public struct HiggsfieldCreditCard: View {
     
     /// Lance la connexion OAuth 1-clic dans le navigateur via le Terminal
     private func launchOneClickLogin() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("higgsfield auth login", forType: .string)
-        
-        let appleScript = """
-        tell application "Terminal"
-            activate
-            do script "higgsfield auth login"
-        end tell
-        """
-        
-        if let scriptObject = NSAppleScript(source: appleScript) {
-            var errorDict: NSDictionary? = nil
-            scriptObject.executeAndReturnError(&errorDict)
-        } else {
-            if let terminalURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
-                NSWorkspace.shared.openApplication(at: terminalURL, configuration: NSWorkspace.OpenConfiguration())
-            }
+        let opened = HiggsfieldCLI.binaryNames.lazy
+            .compactMap { ToolRegistry.shared.resolveBinaryPath(name: $0) }
+            .first
+            .map { TerminalLauncher.run(scriptName: "higgsfield-login", executable: $0, arguments: HiggsfieldCLI.loginArguments) } ?? false
+        guard opened else {
+            TerminalLauncher.copy(HiggsfieldCLI.loginCommand)
+            showFeedback(String(localized: "Commande copiée : collez-la dans le Terminal"))
+            return
         }
-        
-        showFeedback("Connexion lancée dans le navigateur !")
-        
-        // Auto refresh in background after 4s and 10s to capture successful login
+        showFeedback(String(localized: "Connexion lancée dans le Terminal"))
+
+        // Re-read the account once the browser sign-in had time to finish.
         Task {
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(10))
             await service.refresh()
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(20))
             await service.refresh()
         }
     }
-    
+
     private func applyWorkspaceID() {
         let trimmed = workspaceInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -511,10 +501,10 @@ public struct HiggsfieldCreditCard: View {
             let success = await service.setWorkspace(id: trimmed)
             isApplyingWorkspace = false
             if success {
-                showFeedback("Workspace \(trimmed) appliqué !")
+                showFeedback(String(localized: "Workspace \(trimmed) appliqué !"))
                 showWorkspaceInput = false
             } else {
-                showFeedback("Erreur lors de la configuration du workspace")
+                showFeedback(String(localized: "Erreur lors de la configuration du workspace"))
             }
         }
     }
@@ -526,7 +516,7 @@ public struct HiggsfieldCreditCard: View {
             isApplyingWorkspace = false
             workspaceInput = ""
             if success {
-                showFeedback("Workspace réinitialisé !")
+                showFeedback(String(localized: "Workspace réinitialisé !"))
             }
         }
     }
@@ -553,21 +543,23 @@ public struct HiggsfieldCreditCard: View {
     ) -> String {
         let renewalSuffix = renewal.map { ", \($0.accessibilityLabel)" } ?? ""
         if let snapshot = snapshot, snapshot.credits != nil {
-            return "Higgsfield AI : \(snapshot.formattedCredits) crédits restants\(snapshot.plan.map { ", Plan \($0)" } ?? "")\(snapshot.isStale ? ", relevé périmé" : "")\(renewalSuffix)"
+            let planSuffix = snapshot.plan.map { String(localized: ", Plan \($0)") } ?? ""
+            let staleSuffix = snapshot.isStale ? String(localized: ", relevé périmé") : ""
+            return String(localized: "Higgsfield AI : \(snapshot.formattedCredits) crédits restants\(planSuffix)\(staleSuffix)\(renewalSuffix)")
         }
         switch state {
         case .unauthenticated:
-            return "Higgsfield AI : non authentifié, bouton Me connecter au compte disponible"
+            return String(localized: "Higgsfield AI : non authentifié, bouton Me connecter au compte disponible")
         case .workspaceRequired:
-            return "Higgsfield AI : numéro ou identifiant de workspace requis, champ de saisie disponible"
+            return String(localized: "Higgsfield AI : numéro ou identifiant de workspace requis, champ de saisie disponible")
         case .cliUnavailable:
-            return "Higgsfield AI : CLI non détecté"
+            return String(localized: "Higgsfield AI : CLI non détecté")
         case .loading:
-            return "Higgsfield AI : chargement du solde de crédits"
+            return String(localized: "Higgsfield AI : chargement du solde de crédits")
         case .timeout:
-            return "Higgsfield AI : délai de connexion dépassé"
+            return String(localized: "Higgsfield AI : délai de connexion dépassé")
         default:
-            return "Higgsfield AI : solde de crédits indisponible"
+            return String(localized: "Higgsfield AI : solde de crédits indisponible")
         }
     }
 }

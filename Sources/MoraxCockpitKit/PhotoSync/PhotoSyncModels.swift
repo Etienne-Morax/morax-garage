@@ -17,8 +17,8 @@ public struct PhotoSyncConfiguration: Codable, Equatable, Sendable {
 
     public static let `default` = PhotoSyncConfiguration(
         macRoot: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures").path,
-        ssdRoot: ProcessInfo.processInfo.environment["MORAX_PHOTOSYNC_SSD_ROOT"] ?? "/Volumes/SSD/Photos",
-        nasRoot: ProcessInfo.processInfo.environment["MORAX_PHOTOSYNC_NAS_ROOT"] ?? "/Volumes/NAS",
+        ssdRoot: "/Volumes/SSD/Photos",
+        nasRoot: "/Volumes/NAS",
         ssdRetentionDays: defaultRetentionDays,
         ignoredProjectKeys: []
     )

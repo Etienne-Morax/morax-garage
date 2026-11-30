@@ -20,7 +20,7 @@ public struct SiblingVolume: Sendable, Codable, Equatable, Identifiable {
     }
     
     public var displayName: String {
-        mountPoint == "/" ? "Système" : (mountPoint as NSString).lastPathComponent
+        mountPoint == String(localized: "/") ? "Système" : (mountPoint as NSString).lastPathComponent
     }
 }
 

@@ -77,7 +77,7 @@ struct ClaudeSpacePurgeSheet: View {
         }
     }
 
-    private func progress(note: String) -> some View {
+    private func progress(note: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
@@ -265,13 +265,14 @@ private struct ClaudePurgeCategoryRow: View {
     }
 
     static func countLabel(_ category: ClaudePurgeCategory, _ count: Int) -> String {
-        let noun: String
         switch category {
-        case .simulators: noun = count > 1 ? "actions simctl" : "action simctl"
-        case .claudeCodeVersions: noun = count > 1 ? "versions" : "version"
-        default: noun = count > 1 ? "dossiers" : "dossier"
+        case .simulators:
+            return count > 1 ? String(localized: "\(count) actions simctl") : String(localized: "\(count) action simctl")
+        case .claudeCodeVersions:
+            return count > 1 ? String(localized: "\(count) versions") : String(localized: "\(count) version")
+        default:
+            return count > 1 ? String(localized: "\(count) dossiers") : String(localized: "\(count) dossier")
         }
-        return "\(count) \(noun)"
     }
 }
 
@@ -345,7 +346,7 @@ private struct ClaudePurgeResultView: View {
 
     private var failures: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(result.failures.count) élément\(result.failures.count > 1 ? "s" : "") laissé\(result.failures.count > 1 ? "s" : "") en place")
+            Text(result.failures.count > 1 ? String(localized: "\(result.failures.count) éléments laissés en place") : String(localized: "\(result.failures.count) élément laissé en place"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(MoraxTheme.warningAmber)
             ScrollView {

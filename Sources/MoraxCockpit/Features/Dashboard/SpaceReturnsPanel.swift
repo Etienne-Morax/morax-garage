@@ -160,7 +160,7 @@ private struct MemorySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Mémoire")
+            SectionTitle(text: String(localized: "Mémoire"))
             if let memory = model.memory {
                 Text("Swap : \(formattedMemory(memory.swapUsedBytes)) · pression mémoire \(memory.pressureLabel)")
                     .font(.callout)
@@ -186,10 +186,10 @@ private struct MemorySection: View {
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Caption(text: "Lecture de la mémoire…")
+                    Caption(text: String(localized: "Lecture de la mémoire…"))
                 }
             }
-            Caption(text: "Le swap se résorbe de lui-même quand la pression mémoire retombe. Seul un redémarrage le vide immédiatement.")
+            Caption(text: String(localized: "Le swap se résorbe de lui-même quand la pression mémoire retombe. Seul un redémarrage le vide immédiatement."))
         }
     }
 }
@@ -200,8 +200,8 @@ private struct MemoryReliefSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Alléger la mémoire")
-            Caption(text: "Liste à relire : sessions Claude Code sans activité depuis \(MemoryReliefService.idleSessionHours) h, VM Colima sans conteneur, serveurs MCP dont la session est fermée. Jamais la session en cours, jamais un processus actif, rien de coché d'office.")
+            SectionTitle(text: String(localized: "Alléger la mémoire"))
+            Caption(text: String(localized: "Liste à relire : sessions Claude Code sans activité depuis \(MemoryReliefService.idleSessionHours) h, VM Colima sans conteneur, serveurs MCP dont la session est fermée. Jamais la session en cours, jamais un processus actif, rien de coché d'office."))
             content
         }
         .confirmationDialog("Alléger la mémoire", isPresented: $isConfirming, titleVisibility: .visible) {
@@ -221,7 +221,7 @@ private struct MemoryReliefSection: View {
         case .planning, .relieving:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Caption(text: model.reliefPhase == .planning ? "Mesure de l'activité (quelques secondes)…" : "Arrêt en cours…")
+                Caption(text: model.reliefPhase == .planning ? String(localized: "Mesure de l'activité (quelques secondes)…") : String(localized: "Arrêt en cours…"))
             }
         case .ready(let plan):
             ForEach(plan.candidates) { row in
@@ -273,9 +273,9 @@ private struct GrowthSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(text: "Croissance depuis le dernier nettoyage")
+            SectionTitle(text: String(localized: "Croissance depuis le dernier nettoyage"))
             if model.lastMeasurement == nil {
-                Caption(text: "Première mesure dans la minute qui suit le lancement de l'app, puis toutes les \(Int(SpaceGrowthTracker.measurementInterval / 3600)) h.")
+                Caption(text: String(localized: "Première mesure dans la minute qui suit le lancement de l'app, puis toutes les \(Int(SpaceGrowthTracker.measurementInterval / 3600)) h."))
             }
             ForEach(model.rates) { rate in
                 HStack(alignment: .firstTextBaseline) {
@@ -289,22 +289,22 @@ private struct GrowthSection: View {
                         .foregroundStyle(MoraxTheme.textSecondary)
                 }
             }
-            Caption(text: "Mesure de taille de ces dossiers toutes les \(Int(SpaceGrowthTracker.measurementInterval / 3600)) h, sans scan complet. node_modules, .build et worktrees sont dans « Libérer l'espace ».")
+            Caption(text: String(localized: "Mesure de taille de ces dossiers toutes les \(Int(SpaceGrowthTracker.measurementInterval / 3600)) h, sans scan complet. node_modules, .build et worktrees sont dans « Libérer l'espace »."))
         }
     }
 
     static func describe(_ rate: SpaceGrowthRate) -> String {
-        guard let latest = rate.latestBytes else { return "absent" }
+        guard let latest = rate.latestBytes else { return String(localized: "absent") }
         let size = ClaudeSpacePurgeModel.formatted(latest)
         switch rate.status {
         case .missing:
-            return "absent"
+            return String(localized: "absent")
         case .firstMeasurement:
-            return "\(size) · tendance à la prochaine mesure"
+            return String(localized: "\(size) · tendance à la prochaine mesure")
         case .rate(let perDay, let since):
             let sign = perDay >= 0 ? "+" : "−"
             let daily = ClaudeSpacePurgeModel.formatted(Int64(abs(perDay)))
-            return "\(size) · \(sign)\(daily)/jour depuis le \(since.formatted(.dateTime.day().month(.abbreviated)))"
+            return String(localized: "\(size) · \(sign)\(daily)/jour depuis le \(since.formatted(.dateTime.day().month(.abbreviated)))")
         }
     }
 }
@@ -314,10 +314,10 @@ private struct FreeSpaceAlertSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(text: "Alerte d'espace libre")
-            Caption(text: "Notification quand l'espace libre passe sous la réserve disque des Réglages (\(Int(FreeSpaceGuard.configuredThresholdGB())) Go), au plus une fois par \(Int(FreeSpaceGuard.alertRepeatInterval / 3600)) h. Un clic ouvre « Libérer l'espace », rien n'est supprimé.")
+            SectionTitle(text: String(localized: "Alerte d'espace libre"))
+            Caption(text: String(localized: "Notification quand l'espace libre passe sous la réserve disque des Réglages (\(Int(FreeSpaceGuard.configuredThresholdGB())) Go), au plus une fois par \(Int(FreeSpaceGuard.alertRepeatInterval / 3600)) h. Un clic ouvre « Libérer l'espace », rien n'est supprimé."))
             if outcome == .permissionDenied {
-                Caption(text: "Notifications refusées pour Morax Garage : l'espace libre est sous la réserve. Autorisez-les dans Réglages Système › Notifications pour être prévenu.")
+                Caption(text: String(localized: "Notifications refusées pour Morax Garage : l'espace libre est sous la réserve. Autorisez-les dans Réglages Système › Notifications pour être prévenu."))
             }
         }
     }

@@ -15,11 +15,11 @@ public enum ScratchpadHold: String, Sendable, Equatable, CaseIterable {
 
     var label: String {
         switch self {
-        case .unknownState: return "état des sessions illisible"
-        case .liveSession: return "session en cours"
-        case .projectInUse: return "un processus travaille dans ce projet"
-        case .inUse: return "utilisé par un processus"
-        case .recentActivity: return "activité de moins de 24 h"
+        case .unknownState: return String(localized: "état des sessions illisible")
+        case .liveSession: return String(localized: "session en cours")
+        case .projectInUse: return String(localized: "un processus travaille dans ce projet")
+        case .inUse: return String(localized: "utilisé par un processus")
+        case .recentActivity: return String(localized: "activité de moins de 24 h")
         }
     }
 }
@@ -141,13 +141,13 @@ public struct ClaudeScratchpadScanner: Sendable {
         let ordered = sessions.sorted { $0.1.bytes > $1.1.bytes }
         return SpaceSuggestion(
             id: "aidev_scratch_free_\(project.lastPathComponent)",
-            title: "Scratchpads Claude terminés · \(label(of: project))",
-            subtitle: "\(sessions.count) session(s) terminée(s) • \(project.path)",
+            title: String(localized: "Scratchpads Claude terminés · \(label(of: project))"),
+            subtitle: String(localized: "\(sessions.count) session(s) terminée(s) • \(project.path)"),
             source: .aiDev,
             sizeBytes: bytes,
             itemCount: sessions.count,
             riskTier: .safe,
-            riskReason: "Fichiers temporaires de sessions Claude Code terminées : aucune session ni aucun processus ne les utilise, rien modifié depuis plus de 24 h. Revérifié juste avant la mise à la Corbeille.",
+            riskReason: String(localized: "Fichiers temporaires de sessions Claude Code terminées : aucune session ni aucun processus ne les utilise, rien modifié depuis plus de 24 h. Revérifié juste avant la mise à la Corbeille."),
             urls: ordered.map { $0.0 },
             actionKind: .trashURLs,
             lastModifiedDate: sessions.compactMap(\.1.newestModification).max()
@@ -160,13 +160,13 @@ public struct ClaudeScratchpadScanner: Sendable {
         let reasons = ScratchpadHold.allCases.filter { hold in sessions.contains { $0.2 == hold } }
         return SpaceSuggestion(
             id: "aidev_scratch_held_\(project.lastPathComponent)",
-            title: "Scratchpads Claude protégés · \(label(of: project))",
-            subtitle: "\(sessions.count) session(s) • \(project.path)",
+            title: String(localized: "Scratchpads Claude protégés · \(label(of: project))"),
+            subtitle: String(localized: "\(sessions.count) session(s) • \(project.path)"),
             source: .aiDev,
             sizeBytes: bytes,
             itemCount: sessions.count,
             riskTier: .blocked,
-            riskReason: "Protégé : \(reasons.map(\.label).joined(separator: ", ")).",
+            riskReason: String(localized: "Protégé : \(reasons.map(\.label).joined(separator: ", "))."),
             urls: sessions.map { $0.0 },
             actionKind: .trashURLs,
             lastModifiedDate: sessions.compactMap(\.1.newestModification).max()

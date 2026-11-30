@@ -21,7 +21,9 @@ private func makeCoordinator() -> (TelemetryCoordinator, [TelemetryFeed: SpyFeed
         .usage: SpyFeedControl(),
         .higgsfield: SpyFeedControl(),
         .metaMuse: SpyFeedControl(),
-        .openAICosts: SpyFeedControl()
+        .openAICosts: SpyFeedControl(),
+        .anthropicCosts: SpyFeedControl(),
+        .claudeRateLimits: SpyFeedControl()
     ]
     // Zero grace period keeps these tests synchronous; the grace behaviour has its
     // own suite below.
@@ -39,7 +41,9 @@ private func makeGracefulCoordinator(
         .usage: SpyFeedControl(),
         .higgsfield: SpyFeedControl(),
         .metaMuse: SpyFeedControl(),
-        .openAICosts: SpyFeedControl()
+        .openAICosts: SpyFeedControl(),
+        .anthropicCosts: SpyFeedControl(),
+        .claudeRateLimits: SpyFeedControl()
     ]
     return (TelemetryCoordinator(controls: spies, stopGracePeriod: stopGracePeriod), spies)
 }

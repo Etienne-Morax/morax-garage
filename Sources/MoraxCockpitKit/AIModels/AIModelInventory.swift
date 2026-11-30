@@ -27,11 +27,11 @@ public enum AIModelProvider: String, Codable, Sendable, CaseIterable, Identifiab
     public var removalDescription: String {
         switch self {
         case .ollama:
-            return "Retiré via « ollama rm », qui supprime le manifeste et les blobs qu'aucun autre modèle n'utilise. Sans la commande, les fichiers partent à la corbeille."
+            return String(localized: "Retiré via « ollama rm », qui supprime le manifeste et les blobs qu'aucun autre modèle n'utilise. Sans la commande, les fichiers partent à la corbeille.")
         case .huggingFace:
-            return "Le dossier du dépôt part à la corbeille et sera re-téléchargé à la prochaine utilisation."
+            return String(localized: "Le dossier du dépôt part à la corbeille et sera re-téléchargé à la prochaine utilisation.")
         case .lmStudio:
-            return "Le dossier du modèle part à la corbeille et devra être re-téléchargé dans LM Studio."
+            return String(localized: "Le dossier du modèle part à la corbeille et devra être re-téléchargé dans LM Studio.")
         }
     }
 }

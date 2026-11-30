@@ -12,21 +12,21 @@ public struct TrashBatchSummary: Equatable, Sendable {
     public init(result: TrashBatchResult) {
         let moved = ByteCountFormatter.string(fromByteCount: result.totalReclaimedBytes, countStyle: .file)
         headline = result.succeededCount > 0
-            ? "\(result.succeededCount) élément(s) déplacé(s) vers la Corbeille : \(moved) restent sur le disque tant que la Corbeille n'est pas vidée."
-            : "Aucun élément déplacé vers la Corbeille."
+            ? String(localized: "\(result.succeededCount) élément(s) déplacé(s) vers la Corbeille : \(moved) restent sur le disque tant que la Corbeille n'est pas vidée.")
+            : String(localized: "Aucun élément déplacé vers la Corbeille.")
 
         var lines: [String] = []
         if result.missingCount > 0 {
-            lines.append("\(result.missingCount) élément(s) avaient déjà disparu depuis l'analyse.")
+            lines.append(String(localized: "\(result.missingCount) élément(s) avaient déjà disparu depuis l'analyse."))
         }
         if result.inUseCount > 0 {
-            lines.append("\(result.inUseCount) élément(s) laissé(s) : une session ou un processus les utilise depuis l'analyse.")
+            lines.append(String(localized: "\(result.inUseCount) élément(s) laissé(s) : une session ou un processus les utilise depuis l'analyse."))
         }
         if result.blockedCount > 0 {
-            lines.append("\(result.blockedCount) élément(s) bloqué(s) par SafetyGate.")
+            lines.append(String(localized: "\(result.blockedCount) élément(s) bloqué(s) par SafetyGate."))
         }
         if result.failedCount > 0 {
-            lines.append("\(result.failedCount) échec(s) : détails dans le journal des opérations.")
+            lines.append(String(localized: "\(result.failedCount) échec(s) : détails dans le journal des opérations."))
         }
         details = lines
     }

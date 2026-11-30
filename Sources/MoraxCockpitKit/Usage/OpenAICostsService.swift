@@ -24,9 +24,9 @@ public final class OpenAICostsService: TelemetryFeedControlling {
 
     private let session: URLSession
     private let clock: () -> Date
-    private var keyProvider: @Sendable () -> String? = { OpenAIAdminCredentials.read() }
+    private var keyProvider: @Sendable () -> String? = { MoraxDefaults.canReadSecrets ? OpenAIAdminCredentials.read() : nil }
     private var projectIDProvider: () -> String? = {
-        UserDefaults.standard.string(forKey: OpenAICostsService.projectIDDefaultsKey)
+        MoraxDefaults.shared.string(forKey: OpenAICostsService.projectIDDefaultsKey)
     }
     private var pollingTask: Task<Void, Never>?
     /// Local time of the last successful fetch in this process (drives the restart freshness gate).
@@ -195,11 +195,11 @@ public final class OpenAICostsService: TelemetryFeedControlling {
         var description: String {
             switch self {
             case .httpStatus(401), .httpStatus(403):
-                return "Clé refusée — une clé admin (sk-admin-…) est requise"
+                return String(localized: "Clé refusée — une clé admin (sk-admin-…) est requise")
             case .httpStatus(let code):
-                return "API OpenAI indisponible (HTTP \(code))"
+                return String(localized: "API OpenAI indisponible (HTTP \(code))")
             case .unparseable:
-                return "Réponse OpenAI illisible"
+                return String(localized: "Réponse OpenAI illisible")
             }
         }
     }

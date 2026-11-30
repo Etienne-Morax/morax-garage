@@ -37,9 +37,12 @@ if ! command -v swift >/dev/null 2>&1 || ! swift --version >/dev/null 2>&1; then
     fail "swift not found. Install Xcode or the Command Line Tools (xcode-select --install), then retry."
 fi
 SWIFT_VERSION_LINE="$(swift --version 2>&1 | head -n 1)"
-SWIFT_MAJOR="$(printf '%s\n' "$SWIFT_VERSION_LINE" | sed -n 's/.*Swift version \([0-9][0-9]*\).*/\1/p')"
-if [ -z "$SWIFT_MAJOR" ] || [ "$SWIFT_MAJOR" -lt 6 ]; then
-    fail "Swift 6 or later is required (found: $SWIFT_VERSION_LINE). Update Xcode or the Command Line Tools."
+# Swift 6.1 (Xcode 16) crashes compiling the release build; 6.3 (Xcode 26.6) is the oldest tested.
+SWIFT_MAJOR="$(printf '%s\n' "$SWIFT_VERSION_LINE" | sed -n 's/.*Swift version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1/p')"
+SWIFT_MINOR="$(printf '%s\n' "$SWIFT_VERSION_LINE" | sed -n 's/.*Swift version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\2/p')"
+if [ -z "$SWIFT_MAJOR" ] || [ -z "$SWIFT_MINOR" ] \
+    || [ "$SWIFT_MAJOR" -lt 6 ] || { [ "$SWIFT_MAJOR" -eq 6 ] && [ "$SWIFT_MINOR" -lt 3 ]; }; then
+    fail "Swift 6.3 or later is required (found: $SWIFT_VERSION_LINE). Install Xcode 26.6 or later."
 fi
 
 info "Fetching sources into $SRC_DIR"

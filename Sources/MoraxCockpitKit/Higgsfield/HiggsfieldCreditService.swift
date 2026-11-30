@@ -18,7 +18,7 @@ public final class DefaultHiggsfieldCommandExecutor: HiggsfieldCommandExecuting,
     
     public func execute(arguments: [String], timeout: TimeInterval) async throws -> ProcessResult {
         guard let path = resolveExecutablePath() else {
-            throw ProcessRunnerError.processLaunchFailed("Binaire higgsfield / hf introuvable")
+            throw ProcessRunnerError.processLaunchFailed(String(localized: "Binaire higgsfield / hf introuvable"))
         }
         let executableURL = URL(fileURLWithPath: path)
         return try await ProcessRunner.shared.run(
@@ -124,7 +124,7 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
 
     private func performRefresh() async -> HiggsfieldCreditSnapshot? {
         guard let _ = executor.resolveExecutablePath() else {
-            let reason = "CLI Higgsfield non détecté (installez le CLI avec `brew install higgsfield` ou npm)"
+            let reason = String(localized: "CLI Higgsfield non détecté (installez-le avec `\(HiggsfieldCLI.installCommand)`)")
             return applyFailure(reason: reason, fallback: .cliUnavailable(reason))
         }
 
@@ -148,7 +148,7 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
 
             let output = result.standardOutput.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !output.isEmpty else {
-                return handleMalformed(reason: "Sortie JSON vide")
+                return handleMalformed(reason: String(localized: "Sortie JSON vide"))
             }
 
             // Extract JSON object if output contains any surrounding text
@@ -160,7 +160,7 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
             }
 
             guard let data = jsonString.data(using: .utf8) else {
-                return handleMalformed(reason: "Impossible d'encoder la chaîne en UTF-8")
+                return handleMalformed(reason: String(localized: "Impossible d'encoder la chaîne en UTF-8"))
             }
 
             let decoder = JSONDecoder()
@@ -168,11 +168,11 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
             do {
                 accountStatus = try decoder.decode(HiggsfieldAccountStatus.self, from: data)
             } catch {
-                return handleMalformed(reason: "Format JSON non conforme : \(error.localizedDescription)")
+                return handleMalformed(reason: String(localized: "Format JSON non conforme : \(error.localizedDescription)"))
             }
 
             guard let credits = accountStatus.credits else {
-                return handleMalformed(reason: "Champ 'credits' manquant dans le statut du compte")
+                return handleMalformed(reason: String(localized: "Champ 'credits' manquant dans le statut du compte"))
             }
 
             return publishLive(credits: credits, plan: accountStatus.subscriptionPlanType)
@@ -180,13 +180,13 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
         } catch let error as ProcessRunnerError {
             switch error {
             case .timedOut:
-                return applyFailure(reason: "Délai de connexion dépassé (timeout 8s)", fallback: .timeout)
+                return applyFailure(reason: String(localized: "Délai de connexion dépassé (timeout 8s)"), fallback: .timeout)
 
             case .cancelled:
                 return cachedSnapshot
 
             case .processLaunchFailed(let msg):
-                let reason = "Échec du lancement : \(msg)"
+                let reason = String(localized: "Échec du lancement : \(msg)")
                 return applyFailure(reason: reason, fallback: .error(reason))
             }
         } catch {
@@ -266,16 +266,16 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
             combinedErr.contains("not logged in") || combinedErr.contains("unauthorized") ||
             combinedErr.contains("api key") || combinedErr.contains("token") ||
             combinedErr.contains("credentials") {
-            let reason = "Session non connectée. Exécutez : higgsfield auth login ou cliquez sur 'Me connecter au compte'"
+            let reason = String(localized: "Session non connectée. Exécutez : higgsfield auth login ou cliquez sur 'Me connecter au compte'")
             return applyFailure(reason: reason, fallback: .unauthenticated(reason))
         }
 
         if combinedErr.contains("workspace") || combinedErr.contains("no workspace") {
-            let reason = "Workspace requis. Sélectionnez un workspace ci-dessous."
+            let reason = String(localized: "Workspace requis. Sélectionnez un workspace ci-dessous.")
             return applyFailure(reason: reason, fallback: .workspaceRequired(reason))
         }
 
-        let reason = "Erreur du CLI Higgsfield (code \(exitCode))"
+        let reason = String(localized: "Erreur du CLI Higgsfield (code \(Int(exitCode)))")
         return applyFailure(reason: reason, fallback: .error(reason))
     }
 
@@ -335,7 +335,7 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
                let list = try? JSONDecoder().decode([HiggsfieldWorkspaceItem].self, from: data) {
                 self.availableWorkspaces = list
                 return list.map { item in
-                    let name = item.name ?? "Privé"
+                    let name = item.name ?? String(localized: "Privé")
                     return "\(name) (\(item.id))"
                 }
             }

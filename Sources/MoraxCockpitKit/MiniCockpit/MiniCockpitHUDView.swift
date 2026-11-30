@@ -171,8 +171,8 @@ public struct MiniCockpitHUDView: View {
                     .foregroundStyle(isHovered ? textPrimary : textSecondary)
             }
             .buttonStyle(.plain)
-            .help(store.isCompact ? "Déplier en mode standard" : "Réduire véritablement la fenêtre en mode compact")
-            .accessibilityLabel(store.isCompact ? "Déplier en mode standard" : "Réduire la fenêtre en mode compact")
+            .help(store.isCompact ? String(localized: "Déplier en mode standard") : String(localized: "Réduire véritablement la fenêtre en mode compact"))
+            .accessibilityLabel(store.isCompact ? String(localized: "Déplier en mode standard") : String(localized: "Réduire la fenêtre en mode compact"))
             
             // Close / Hide Button
             Button(action: onClose) {
@@ -216,7 +216,7 @@ public struct MiniCockpitHUDView: View {
             : (cpuPct >= 85 ? Color(hex: "#DC2626") : (cpuPct >= 70 ? Color(hex: "#D97706") : Color(hex: "#0284C7")))
         
         let totalCores = store.currentSnapshot.pCoreCount + store.currentSnapshot.eCoreCount
-        let secText = totalCores > 0 ? "\(totalCores) Coeurs" : (cpuPct >= 1 ? "Actif" : "Repos")
+        let secText = totalCores > 0 ? String(localized: "\(totalCores) Coeurs") : (cpuPct >= 1 ? String(localized: "Actif") : String(localized: "Repos"))
         
         return MiniMetricTile(
             iconName: "cpu",
@@ -242,7 +242,7 @@ public struct MiniCockpitHUDView: View {
             : (gpuPct >= 85 ? Color(hex: "#DC2626") : (gpuPct >= 70 ? Color(hex: "#D97706") : Color(hex: "#0284C7")))
         
         let secText = store.currentSnapshot.gpuFreqMHz.map { "\(Int($0)) MHz" }
-            ?? (gpuPct >= 1 ? "Actif" : "Repos")
+            ?? (gpuPct >= 1 ? String(localized: "Actif") : String(localized: "Repos"))
         
         return MiniMetricTile(
             iconName: "gauge.with.dots.needle.bottom.50percent",

@@ -17,6 +17,9 @@ public final class UsageQuotaService: TelemetryFeedControlling {
     private let session: URLSession
     private let clock: () -> Date
     private let cacheDirectory: URL?
+    /// False in the menu bar helper: it follows the main app's cache file instead of
+    /// reading the Keychain and calling the server itself.
+    private let readsSecrets: Bool
     private var pollingTask: Task<Void, Never>?
     private var failureCount = 0
     /// Local time of the last successful fetch in this process (drives the restart freshness gate).
@@ -25,8 +28,10 @@ public final class UsageQuotaService: TelemetryFeedControlling {
     private var keyProvider: @Sendable () -> String? = { UsageQuotaCredentials.read() }
 
     public init(fileManager: FileManager = .default, session: URLSession? = nil,
-                now: @escaping () -> Date = Date.init, cacheDirectory: URL? = nil) {
+                now: @escaping () -> Date = Date.init, cacheDirectory: URL? = nil,
+                readsSecrets: Bool = MoraxDefaults.canReadSecrets) {
         self.fileManager = fileManager
+        self.readsSecrets = readsSecrets
         self.clock = now
         self.cacheDirectory = cacheDirectory
         if let session {
@@ -50,6 +55,10 @@ public final class UsageQuotaService: TelemetryFeedControlling {
 
     public func startMonitoring() {
         guard pollingTask == nil else { return }
+        guard readsSecrets else {
+            followCache()
+            return
+        }
         guard baseURLProvider() != nil else {
             state = .disabled
             return
@@ -152,10 +161,10 @@ public final class UsageQuotaService: TelemetryFeedControlling {
         }
     }
 
-    public static let insecureEndpointMessage = "URL du cockpit refusée : https requis (http seulement vers localhost)"
+    public static var insecureEndpointMessage: String { String(localized: "URL du cockpit refusée : https requis (http seulement vers localhost)") }
 
     private func messageWithCache(_ message: String, snapshot: UsageQuotaSnapshot) -> String {
-        "\(message) — dernier relevé conservé du \(Self.displayDate.string(from: snapshot.capturedAt))"
+        String(localized: "\(message) — dernier relevé conservé du \(Self.displayDate.string(from: snapshot.capturedAt))")
     }
 
     nonisolated static let decoder: JSONDecoder = {
@@ -176,7 +185,7 @@ public final class UsageQuotaService: TelemetryFeedControlling {
 
     private static let displayDate: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.locale = .current
         formatter.dateStyle = .short
         formatter.timeStyle = .short
         return formatter
@@ -195,6 +204,23 @@ public final class UsageQuotaService: TelemetryFeedControlling {
         } catch { TelemetryLogger.lifecycle.error("Usage quota cache write failed: \(error.localizedDescription, privacy: .public)") }
     }
 
+    /// Helper mode: re-reads the snapshot the main app writes, never the network.
+    private func followCache() {
+        isRunning = true
+        pollingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                self.restoreCache()
+                if let snapshot = self.cachedSnapshot {
+                    self.state = .restored(snapshot)
+                } else {
+                    self.state = .disabled
+                }
+                try? await Task.sleep(for: .seconds(Self.pollingInterval))
+            }
+        }
+    }
+
     private func restoreCache() {
         guard let url = cacheURL, let data = try? Data(contentsOf: url), let snapshot = try? Self.decoder.decode(UsageQuotaSnapshot.self, from: data) else { return }
         cachedSnapshot = snapshot
@@ -210,7 +236,7 @@ public final class UsageQuotaService: TelemetryFeedControlling {
     private enum ServiceError: Error, CustomStringConvertible {
         case httpStatus(Int)
         var description: String {
-            switch self { case let .httpStatus(code): return code == 401 ? "Clé refusée (401)" : "Endpoint indisponible (HTTP \(code))" }
+            switch self { case let .httpStatus(code): return code == 401 ? String(localized: "Clé refusée (401)") : String(localized: "Endpoint indisponible (HTTP \(code))") }
         }
     }
 }

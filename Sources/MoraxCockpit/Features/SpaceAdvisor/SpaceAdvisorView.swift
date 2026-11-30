@@ -184,7 +184,7 @@ public struct SpaceAdvisorView: View {
                     HStack(spacing: 6) {
                         ProgressView()
                             .controlSize(.mini)
-                        Text("\(mode.rawValue) en cours…")
+                        Text("\(mode.displayName) en cours…")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(MoraxTheme.infoBlue)
                     }
@@ -211,7 +211,7 @@ public struct SpaceAdvisorView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(statusColor(for: status))
 
-                Text(domain.rawValue)
+                Text(domain.displayName)
                     .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
@@ -232,7 +232,7 @@ public struct SpaceAdvisorView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(stateService.isScanning)
-                .help("Rescanner uniquement \(domain.rawValue)")
+                .help("Rescanner uniquement \(domain.displayName)")
             }
 
             statusDescription(status)
@@ -328,7 +328,7 @@ public struct SpaceAdvisorView: View {
                             .font(.system(size: 30, weight: .black, design: .monospaced))
                             .foregroundStyle(MoraxTheme.textPrimary)
 
-                        Text("\(summary.suggestionCount) recommandation\(summary.suggestionCount > 1 ? "s" : "")")
+                        Text(summary.suggestionCount > 1 ? String(localized: "\(summary.suggestionCount) recommandations") : String(localized: "\(summary.suggestionCount) recommandation"))
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(MoraxTheme.textSecondary)
                     }
@@ -398,7 +398,7 @@ public struct SpaceAdvisorView: View {
         .cleanGlassCard(cornerRadius: 16)
     }
 
-    private func legendDot(color: Color, label: String, value: String) -> some View {
+    private func legendDot(color: Color, label: LocalizedStringKey, value: String) -> some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(label)
@@ -518,7 +518,7 @@ public struct SpaceAdvisorView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         filterChip(
-                            title: "Toutes les sources",
+                            title: String(localized: "Toutes les sources"),
                             isActive: stateService.selectedSourceFilter == nil
                         ) {
                             stateService.selectedSourceFilter = nil
@@ -526,7 +526,7 @@ public struct SpaceAdvisorView: View {
 
                         ForEach(SpaceSuggestionSource.allCases) { source in
                             filterChip(
-                                title: source.rawValue,
+                                title: source.displayName,
                                 icon: source.iconName,
                                 tint: source.color,
                                 isActive: stateService.selectedSourceFilter == source
@@ -560,16 +560,16 @@ public struct SpaceAdvisorView: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(MoraxTheme.textSecondary)
 
-                filterChip(title: "Tous", isActive: stateService.selectedRiskFilter == nil) {
+                filterChip(title: String(localized: "Tous"), isActive: stateService.selectedRiskFilter == nil) {
                     stateService.selectedRiskFilter = nil
                 }
-                filterChip(title: "Sûr", tint: MoraxTheme.successGreen, isActive: stateService.selectedRiskFilter == .safe) {
+                filterChip(title: String(localized: "Sûr"), tint: MoraxTheme.successGreen, isActive: stateService.selectedRiskFilter == .safe) {
                     stateService.selectedRiskFilter = stateService.selectedRiskFilter == .safe ? nil : .safe
                 }
-                filterChip(title: "Coût", tint: MoraxTheme.warningAmber, isActive: stateService.selectedRiskFilter == .rebuildCost) {
+                filterChip(title: String(localized: "Coût"), tint: MoraxTheme.warningAmber, isActive: stateService.selectedRiskFilter == .rebuildCost) {
                     stateService.selectedRiskFilter = stateService.selectedRiskFilter == .rebuildCost ? nil : .rebuildCost
                 }
-                filterChip(title: "Sensible", tint: MoraxTheme.oxbloodRed, isActive: stateService.selectedRiskFilter == .destructive) {
+                filterChip(title: String(localized: "Sensible"), tint: MoraxTheme.oxbloodRed, isActive: stateService.selectedRiskFilter == .destructive) {
                     stateService.selectedRiskFilter = stateService.selectedRiskFilter == .destructive ? nil : .destructive
                 }
             }
@@ -761,6 +761,13 @@ public struct SpaceAdvisorView: View {
 
     // MARK: - Confirmation Sheet
 
+    /// The word the user types to confirm, in the app's language; the French word
+    /// is accepted everywhere so muscle memory keeps working.
+    static func isDeleteConfirmation(_ text: String) -> Bool {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return typed == "SUPPRIMER" || typed == String(localized: "SUPPRIMER").uppercased()
+    }
+
     private var trashConfirmationSheet: some View {
         let riskSummary = stateService.selectionRiskSummary
         let hasDestructive = stateService.hasSelectedDestructiveItems
@@ -768,7 +775,7 @@ public struct SpaceAdvisorView: View {
         let isLargeBatch = totalBytes >= Self.typedConfirmationSizeThreshold
         let needsTypedConfirmation = hasDestructive || isLargeBatch
         let isConfirmed = !needsTypedConfirmation
-            || confirmationText.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == "SUPPRIMER"
+            || Self.isDeleteConfirmation(confirmationText)
 
         return VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
@@ -777,7 +784,7 @@ public struct SpaceAdvisorView: View {
                     .foregroundStyle(hasDestructive ? MoraxTheme.oxbloodRed : MoraxTheme.warningAmber)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(needsTypedConfirmation ? "Confirmation requise" : "Confirmer la mise à la Corbeille")
+                    Text(needsTypedConfirmation ? String(localized: "Confirmation requise") : String(localized: "Confirmer la mise à la Corbeille"))
                         .font(.title3.weight(.bold))
                         .foregroundStyle(MoraxTheme.textPrimary)
                     Text("Les éléments seront déplacés vers la Corbeille macOS. Rien n'est supprimé définitivement.")
@@ -844,8 +851,8 @@ public struct SpaceAdvisorView: View {
             if needsTypedConfirmation {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(hasDestructive
-                         ? "Certains éléments sélectionnés contiennent des fichiers personnels ou données non régénérées."
-                         : "Lot volumineux (≥ 5 Go) — vérifiez votre sélection avant de continuer.")
+                         ? String(localized: "Certains éléments sélectionnés contiennent des fichiers personnels ou données non régénérées.")
+                         : String(localized: "Lot volumineux (≥ 5 Go) — vérifiez votre sélection avant de continuer."))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(MoraxTheme.oxbloodRed)
 
@@ -882,7 +889,7 @@ public struct SpaceAdvisorView: View {
         .background(MoraxTheme.surface)
     }
 
-    private func confirmationRiskRow(color: Color, label: String, bytes: Int64) -> some View {
+    private func confirmationRiskRow(color: Color, label: LocalizedStringKey, bytes: Int64) -> some View {
         HStack {
             Circle().fill(color).frame(width: 8, height: 8)
             Text(label)
@@ -963,7 +970,7 @@ private struct SpaceSuggestionRow: View {
 
                     riskBadge
 
-                    Text(suggestion.source.rawValue)
+                    Text(suggestion.source.displayName)
                         .font(.system(size: 10, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -1078,10 +1085,10 @@ private struct SpaceSuggestionRow: View {
     private var riskBadge: some View {
         let (label, color): (String, Color) = {
             switch suggestion.riskTier {
-            case .safe: return ("Sûr", MoraxTheme.successGreen)
-            case .rebuildCost: return ("À reconstruire", MoraxTheme.warningAmber)
-            case .destructive: return ("Sensible", MoraxTheme.oxbloodRed)
-            case .blocked: return ("Protégé", MoraxTheme.textMuted)
+            case .safe: return (String(localized: "Sûr"), MoraxTheme.successGreen)
+            case .rebuildCost: return (String(localized: "À reconstruire"), MoraxTheme.warningAmber)
+            case .destructive: return (String(localized: "Sensible"), MoraxTheme.oxbloodRed)
+            case .blocked: return (String(localized: "Protégé"), MoraxTheme.textMuted)
             }
         }()
 

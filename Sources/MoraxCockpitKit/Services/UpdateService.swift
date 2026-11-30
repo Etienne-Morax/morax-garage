@@ -19,7 +19,7 @@ public struct UpdateInfo: Sendable, Equatable {
         isUpdateAvailable: Bool = false,
         releaseNotesURL: URL? = UpdateService.defaultReleasesURL,
         lastCheckedDate: Date = .now,
-        message: String = "Morax Garage est à jour (v1.0.0)."
+        message: String = String(localized: "Morax Garage est à jour (v1.0.0).")
     ) {
         self.currentVersion = currentVersion
         self.currentBuild = currentBuild
@@ -99,7 +99,7 @@ public final class UpdateService {
         if let savedDate = defaults.object(forKey: lastCheckKey) as? Date {
             self.lastCheckInfo = UpdateInfo(
                 lastCheckedDate: savedDate,
-                message: "Dernière vérification : \(Self.formatDate(savedDate))"
+                message: String(localized: "Dernière vérification : \(Self.formatDate(savedDate))")
             )
         }
     }
@@ -156,12 +156,12 @@ public final class UpdateService {
             )
         } catch {
             Self.logger.error("Update check failed: \(error.localizedDescription, privacy: .public)")
-            errorMessage = "Impossible de vérifier les mises à jour."
+            errorMessage = String(localized: "Impossible de vérifier les mises à jour.")
             result = UpdateInfo(
                 currentVersion: bundleVersion, currentBuild: bundleBuild,
                 latestVersion: bundleVersion, isUpdateAvailable: false,
                 releaseNotesURL: Self.defaultReleasesURL, lastCheckedDate: now,
-                message: "Impossible de vérifier les mises à jour."
+                message: String(localized: "Impossible de vérifier les mises à jour.")
             )
         }
 
@@ -189,7 +189,7 @@ public final class UpdateService {
                 currentVersion: currentVersion, currentBuild: currentBuild,
                 latestVersion: currentVersion, isUpdateAvailable: false,
                 releaseNotesURL: defaultReleasesURL, lastCheckedDate: checkedAt,
-                message: "Aucune version publiée pour le moment. Morax Garage v\(currentVersion) est à jour."
+                message: String(localized: "Aucune version publiée pour le moment. Morax Garage v\(currentVersion) est à jour.")
             )
         }
         let latest = normalizedVersion(release.tagName)
@@ -199,8 +199,8 @@ public final class UpdateService {
             latestVersion: latest, isUpdateAvailable: isNewer,
             releaseNotesURL: release.htmlURL ?? defaultReleasesURL, lastCheckedDate: checkedAt,
             message: isNewer
-                ? "La version \(latest) est disponible (actuelle : v\(currentVersion))."
-                : "Morax Garage v\(currentVersion) est à jour."
+                ? String(localized: "La version \(latest) est disponible (actuelle : v\(currentVersion)).")
+                : String(localized: "Morax Garage v\(currentVersion) est à jour.")
         )
     }
 
@@ -208,7 +208,7 @@ public final class UpdateService {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.locale = Locale.current
         return formatter.string(from: date)
     }
 }

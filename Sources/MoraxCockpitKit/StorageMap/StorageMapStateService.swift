@@ -79,9 +79,9 @@ public final class StorageMapStateService {
         timeFormatter.dateStyle = .none
         
         if calendar.isDateInToday(date) {
-            return "Aujourd'hui à \(timeFormatter.string(from: date))"
+            return String(localized: "Aujourd'hui à \(timeFormatter.string(from: date))")
         } else if calendar.isDateInYesterday(date) {
-            return "Hier à \(timeFormatter.string(from: date))"
+            return String(localized: "Hier à \(timeFormatter.string(from: date))")
         } else {
             let dateFormatter = DateFormatter()
             dateFormatter.dateStyle = .short

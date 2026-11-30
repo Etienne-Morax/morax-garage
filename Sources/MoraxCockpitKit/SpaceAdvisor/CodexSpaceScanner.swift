@@ -58,15 +58,15 @@ public struct CodexSpaceScanner: Sendable {
         guard bytes >= AIDevSpaceThresholds.minimumRowBytes else { return nil }
         return SpaceSuggestion(
             id: "aidev_codex_sessions_\(isHeld ? "held" : "free")_\(month)",
-            title: "Sessions Codex de \(month)",
-            subtitle: "\(days.count) jour(s) de transcriptions • \(codexHome.appendingPathComponent(AIDevSpacePaths.codexSessions).path)",
+            title: String(localized: "Sessions Codex de \(month)"),
+            subtitle: String(localized: "\(days.count) jour(s) de transcriptions • \(codexHome.appendingPathComponent(AIDevSpacePaths.codexSessions).path)"),
             source: .aiDev,
             sizeBytes: bytes,
             itemCount: days.count,
             riskTier: isHeld ? .blocked : .destructive,
             riskReason: isHeld
-                ? "Protégé : un processus (Codex) utilise ces transcriptions."
-                : "Historique des conversations Codex de plus de 7 jours : supprimé, il ne se reconstruit pas et ces sessions ne pourront plus être reprises.",
+                ? String(localized: "Protégé : un processus (Codex) utilise ces transcriptions.")
+                : String(localized: "Historique des conversations Codex de plus de 7 jours : supprimé, il ne se reconstruit pas et ces sessions ne pourront plus être reprises."),
             urls: days.sorted { $0.0.path < $1.0.path }.map { $0.0 },
             actionKind: .trashURLs,
             lastModifiedDate: days.compactMap(\.1.newestModification).max()
@@ -105,13 +105,13 @@ public struct CodexSpaceScanner: Sendable {
         now: Date,
         inspect: (URL) -> WorktreeWorkState
     ) -> (RiskTier, String) {
-        guard let usage else { return (.blocked, "Protégé : la liste des processus est illisible.") }
+        guard let usage else { return (.blocked, String(localized: "Protégé : la liste des processus est illisible.")) }
         if usage.isInUse(artefact: container, project: container) {
-            return (.blocked, "Protégé : un processus travaille dans ce worktree.")
+            return (.blocked, String(localized: "Protégé : un processus travaille dans ce worktree."))
         }
         let newest = footprint.newestModification ?? now
         if now.timeIntervalSince(newest) < AIDevSpaceThresholds.codexAgeWindow {
-            return (.blocked, "Protégé : modifié il y a moins de 7 jours.")
+            return (.blocked, String(localized: "Protégé : modifié il y a moins de 7 jours."))
         }
         let repositories = folders(in: container).filter {
             FileManager.default.fileExists(atPath: $0.appendingPathComponent(".git").path)
@@ -125,15 +125,15 @@ public struct CodexSpaceScanner: Sendable {
     static func risk(of state: WorktreeWorkState) -> (RiskTier, String) {
         switch state {
         case .inUse:
-            return (.blocked, "Protégé : un processus travaille dans ce worktree.")
+            return (.blocked, String(localized: "Protégé : un processus travaille dans ce worktree."))
         case .uncommittedChanges:
-            return (.blocked, "Protégé : modifications non commitées, elles seraient perdues.")
+            return (.blocked, String(localized: "Protégé : modifications non commitées, elles seraient perdues."))
         case .unpushedCommits(let count):
-            return (.destructive, "\(count) commit(s) sur aucun remote : ils restent dans le dépôt, mais sans sauvegarde.")
+            return (.destructive, String(localized: "\(count) commit(s) sur aucun remote : ils restent dans le dépôt, mais sans sauvegarde."))
         case .saved:
-            return (.destructive, "Worktree Codex inactif depuis plus de 7 jours, travail commité et poussé.")
+            return (.destructive, String(localized: "Worktree Codex inactif depuis plus de 7 jours, travail commité et poussé."))
         case .unreadable:
-            return (.destructive, "git ne peut pas lire ce worktree : son contenu n'est pas vérifié.")
+            return (.destructive, String(localized: "git ne peut pas lire ce worktree : son contenu n'est pas vérifié."))
         }
     }
 

@@ -37,11 +37,11 @@ struct UsageQuotaCard: View {
                     }
                 }
             } else if case .disabled = service.state {
-                EmptyUsageCard(text: "Configurez l’URL et la clé du cockpit pour afficher les compteurs.")
+                EmptyUsageCard(text: String(localized: "Configurez l’URL et la clé du cockpit pour afficher les compteurs."))
             } else if case .unreachable(let message) = service.state {
                 EmptyUsageCard(text: message)
             } else {
-                EmptyUsageCard(text: "Aucun forfait n’expose de quota vérifié pour l’instant. Rien n’est estimé à partir des tokens : une jauge sans relevé serait une invention.")
+                EmptyUsageCard(text: String(localized: "Aucun forfait n’expose de quota vérifié pour l’instant. Rien n’est estimé à partir des tokens : une jauge sans relevé serait une invention."))
             }
         }
         .padding(12)
@@ -53,11 +53,11 @@ struct UsageQuotaCard: View {
         let label: String
         let color: Color
         switch service.state {
-        case .ready: label = "Source OK"; color = MoraxTheme.successGreen
-        case .restored: label = "Relevé hors ligne"; color = MoraxTheme.warningAmber
-        case .loading: label = "Chargement"; color = MoraxTheme.warningAmber
-        case .unreachable: label = "Injoignable"; color = MoraxTheme.warningAmber
-        case .disabled: label = "Désactivé"; color = MoraxTheme.textMuted
+        case .ready: label = String(localized: "Source OK"); color = MoraxTheme.successGreen
+        case .restored: label = String(localized: "Relevé hors ligne"); color = MoraxTheme.warningAmber
+        case .loading: label = String(localized: "Chargement"); color = MoraxTheme.warningAmber
+        case .unreachable: label = String(localized: "Injoignable"); color = MoraxTheme.warningAmber
+        case .disabled: label = String(localized: "Désactivé"); color = MoraxTheme.textMuted
         }
         return Text(label).font(.caption2.weight(.semibold)).foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 4)
@@ -124,7 +124,7 @@ private struct QuotaGaugeCard: View {
             Spacer(minLength: 2)
 
             // 4. Footer: Observed Date / Stale Warning
-            Text(footerBaseLabel + (localStale || gauge.stale ? " — relevé périmé" : ""))
+            Text(footerBaseLabel + (localStale || gauge.stale ? String(localized: " — relevé périmé") : ""))
                 .font(.system(size: 8, design: .monospaced))
                 .foregroundStyle(localStale || gauge.stale ? MoraxTheme.warningAmber : MoraxTheme.textMuted)
                 .multilineTextAlignment(.center)
@@ -154,8 +154,8 @@ private struct QuotaGaugeCard: View {
 
     private var accessibilityDescription: String {
         let values = gauge.windows
-            .map { "\(Int($0.usedPercent.rounded())) % consommés sur la fenêtre \($0.label)" }
-        return "\(displayTitle) : " + values.joined(separator: ", ")
+            .map { String(localized: "\(Int($0.usedPercent.rounded())) % consommés sur la fenêtre \($0.label)") }
+        return String(localized: "\(displayTitle) : \(values.joined(separator: ", "))")
     }
 }
 

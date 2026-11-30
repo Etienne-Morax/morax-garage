@@ -91,6 +91,24 @@ notary_credential_args() {
   fi
 }
 
+# Sparkle public EdDSA key, versioned in Config/sparkle-public-ed-key.txt (a public key,
+# not a secret). The file holds a placeholder until the key pair is generated.
+# MORAX_SPARKLE_PUBLIC_KEY_FILE overrides the path (tests).
+sparkle_public_key() {
+  local root_dir="${PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+  local key_file="${MORAX_SPARKLE_PUBLIC_KEY_FILE:-$root_dir/Config/sparkle-public-ed-key.txt}"
+  [ -f "$key_file" ] || return 1
+  grep -v '^[[:space:]]*#' "$key_file" | tr -d '[:space:]'
+}
+
+# True when the argument decodes to a 32-byte Ed25519 public key.
+is_sparkle_public_key() {
+  local key="$1"
+  [ -n "$key" ] || return 1
+  printf '%s' "$key" | grep -Eq '^[A-Za-z0-9+/]{43}=$' || return 1
+  [ "$(printf '%s' "$key" | base64 -D 2>/dev/null | wc -c | tr -d '[:space:]')" = "32" ]
+}
+
 # Remediation text for required environment variables.
 env_var_remediation() {
   local var_name="$1"

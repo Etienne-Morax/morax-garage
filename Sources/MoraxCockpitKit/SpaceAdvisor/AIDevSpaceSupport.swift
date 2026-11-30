@@ -183,12 +183,12 @@ public struct FolderFootprint: Sendable, Equatable {
 /// French wording of an age.
 enum AIDevAge {
     static func label(since date: Date?, now: Date) -> String {
-        guard let date else { return "date inconnue" }
+        guard let date else { return String(localized: "date inconnue") }
         let days = Int(max(0, now.timeIntervalSince(date)) / 86_400)
         switch days {
-        case 0: return "aujourd'hui"
-        case 1: return "il y a 1 jour"
-        default: return "il y a \(days) jours"
+        case 0: return String(localized: "aujourd'hui")
+        case 1: return String(localized: "il y a 1 jour")
+        default: return String(localized: "il y a \(days) jours")
         }
     }
 }

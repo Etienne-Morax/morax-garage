@@ -32,7 +32,7 @@ public final class CleanupStagingService {
         // URL is the parent folder, so staging it would queue the whole folder.
         guard !node.isAggregate else {
             self.blockedCount += 1
-            self.lastErrorMessage = "Cet élément regroupe plusieurs fichiers et ne peut pas être supprimé directement."
+            self.lastErrorMessage = String(localized: "Cet élément regroupe plusieurs fichiers et ne peut pas être supprimé directement.")
             return .failure(SafetyGateError.invalidPath(node.path))
         }
 

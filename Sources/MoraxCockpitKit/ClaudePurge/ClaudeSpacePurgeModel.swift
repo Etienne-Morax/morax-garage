@@ -51,7 +51,7 @@ public final class ClaudeSpacePurgeModel {
     public func analyse() {
         guard !isBusy else { return }
         phase = .analysing
-        statusText = "Recherche de ce qui peut se régénérer…"
+        statusText = String(localized: "Recherche de ce qui peut se régénérer…")
         plan = nil
         result = nil
         Task {
@@ -82,7 +82,7 @@ public final class ClaudeSpacePurgeModel {
         }
         let categories = selection
         phase = .purging
-        statusText = "Suppression en cours…"
+        statusText = String(localized: "Suppression en cours…")
         Task {
             let result = await service.execute(plan, categories: categories) { text in
                 Task { @MainActor in self.report(text, during: .purging) }

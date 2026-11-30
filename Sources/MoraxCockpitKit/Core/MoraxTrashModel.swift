@@ -46,16 +46,16 @@ public final class MoraxTrashModel {
         for skipped in plan.skipped { counts[skipped.reason, default: 0] += 1 }
         var lines: [String] = []
         if let inUse = counts[.inUse] {
-            lines.append("\(inUse) élément(s) encore utilisé(s) par un processus : laissé(s) en place.")
+            lines.append(String(localized: "\(inUse) élément(s) encore utilisé(s) par un processus : laissé(s) en place."))
         }
         if let missing = counts[.missing] {
-            lines.append("\(missing) élément(s) ne sont plus dans la Corbeille.")
+            lines.append(String(localized: "\(missing) élément(s) ne sont plus dans la Corbeille."))
         }
         if let changed = counts[.changed] {
-            lines.append("\(changed) élément(s) ne sont plus ce que Morax y avait mis : laissé(s).")
+            lines.append(String(localized: "\(changed) élément(s) ne sont plus ce que Morax y avait mis : laissé(s)."))
         }
         if let outside = counts[.outsideTrash] {
-            lines.append("\(outside) élément(s) hors de la Corbeille : ignoré(s).")
+            lines.append(String(localized: "\(outside) élément(s) hors de la Corbeille : ignoré(s)."))
         }
         return lines
     }

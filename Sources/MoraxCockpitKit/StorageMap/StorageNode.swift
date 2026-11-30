@@ -16,6 +16,14 @@ public enum StorageCategory: String, CaseIterable, Identifiable, Sendable, Codab
     case other = "Other"
     
     public var id: String { rawValue }
+
+    /// Localized label. `rawValue` is persisted (scan cache, dictionary keys) and must not change.
+    public var displayName: String {
+        switch self {
+        case .cloudNotDownloaded: return String(localized: "Cloud (non téléchargé)")
+        default: return rawValue
+        }
+    }
     
     public var iconName: String {
         switch self {
@@ -451,7 +459,7 @@ public final class StorageNode: Identifiable, @unchecked Sendable, Hashable, Cod
         let dominantCategory = folded.breakdown.max(by: { $0.value < $1.value })?.key ?? .other
         let aggregate = StorageNode(
             url: dirNode.url,
-            name: "\(folded.count) éléments plus petits",
+            name: String(localized: "\(folded.count) éléments plus petits"),
             logicalSizeBytes: folded.logical,
             allocatedSizeBytes: folded.allocated,
             itemCount: folded.count,

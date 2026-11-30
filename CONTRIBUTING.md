@@ -4,7 +4,7 @@ Thanks for helping out. Bug reports, fixes and focused features are welcome.
 
 ## Setup
 
-Requirements: macOS 14+, Xcode 16 (Swift 6).
+Requirements: macOS 14+, Xcode 26.6 (Swift 6.3) or later. Xcode 16 (Swift 6.1) crashes compiling the release build.
 
 ```bash
 git clone https://github.com/Etienne-Morax/morax-garage.git

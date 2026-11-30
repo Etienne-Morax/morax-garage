@@ -48,7 +48,7 @@ public enum TrashEmptyError: Error, Equatable, LocalizedError {
     case confirmationMismatch
 
     public var errorDescription: String? {
-        "La confirmation ne correspond pas à la liste affichée : rien n'a été supprimé."
+        String(localized: "La confirmation ne correspond pas à la liste affichée : rien n'a été supprimé.")
     }
 }
 
@@ -191,35 +191,35 @@ public struct TrashEmptySummary: Equatable, Sendable {
     /// Text of the confirmation step.
     public static func confirmationPrompt(for plan: TrashEmptyPlan) -> String {
         let size = ByteCountFormatter.string(fromByteCount: plan.readyBytes, countStyle: .file)
-        return "Supprimer définitivement \(plan.readyCount) élément(s) (\(size)) que Morax a mis à la Corbeille ? Cette action est irréversible. Le reste de la Corbeille n'est pas touché."
+        return String(localized: "Supprimer définitivement \(plan.readyCount) élément(s) (\(size)) que Morax a mis à la Corbeille ? Cette action est irréversible. Le reste de la Corbeille n'est pas touché.")
     }
 
     public init(result: TrashEmptyResult) {
         let size = ByteCountFormatter.string(fromByteCount: result.deletedBytes, countStyle: .file)
         if result.deletedCount > 0 {
-            var line = "\(result.deletedCount) élément(s) supprimé(s) définitivement (\(size))."
+            var line = String(localized: "\(result.deletedCount) élément(s) supprimé(s) définitivement (\(size)).")
             if let measured = result.measuredFreedBytes {
-                line += " Espace libre gagné mesuré : \(ByteCountFormatter.string(fromByteCount: measured, countStyle: .file))."
+                line += String(localized: " Espace libre gagné mesuré : \(ByteCountFormatter.string(fromByteCount: measured, countStyle: .file)).")
             }
             headline = line
         } else {
-            headline = "Aucun élément supprimé."
+            headline = String(localized: "Aucun élément supprimé.")
         }
         var lines: [String] = []
         if result.skippedInUse > 0 {
-            lines.append("\(result.skippedInUse) élément(s) laissé(s) : encore utilisé(s) par un processus.")
+            lines.append(String(localized: "\(result.skippedInUse) élément(s) laissé(s) : encore utilisé(s) par un processus."))
         }
         if result.skippedMissing > 0 {
-            lines.append("\(result.skippedMissing) élément(s) ne sont plus dans la Corbeille (remis en place ou déjà vidés).")
+            lines.append(String(localized: "\(result.skippedMissing) élément(s) ne sont plus dans la Corbeille (remis en place ou déjà vidés)."))
         }
         if result.skippedChanged > 0 {
-            lines.append("\(result.skippedChanged) élément(s) laissé(s) : ce n'est plus ce que Morax y avait mis.")
+            lines.append(String(localized: "\(result.skippedChanged) élément(s) laissé(s) : ce n'est plus ce que Morax y avait mis."))
         }
         if result.skippedOutsideTrash > 0 {
-            lines.append("\(result.skippedOutsideTrash) élément(s) laissé(s) : hors de la Corbeille.")
+            lines.append(String(localized: "\(result.skippedOutsideTrash) élément(s) laissé(s) : hors de la Corbeille."))
         }
         if result.failedCount > 0 {
-            lines.append("\(result.failedCount) échec(s) de suppression.")
+            lines.append(String(localized: "\(result.failedCount) échec(s) de suppression."))
         }
         details = lines
     }

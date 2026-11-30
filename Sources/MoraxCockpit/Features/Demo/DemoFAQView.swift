@@ -6,7 +6,8 @@ public struct DemoFAQView: View {
     let onNavigateToPageName: (String) -> Void
     
     @State private var searchQuery: String = ""
-    @State private var selectedCategory: String = "Tous"
+    private let allCategory = String(localized: "Tous")
+    @State private var selectedCategory: String = String(localized: "Tous")
     
     public init(items: [DemoFAQItem], onNavigateToPageName: @escaping (String) -> Void) {
         self.items = items
@@ -15,16 +16,16 @@ public struct DemoFAQView: View {
     
     private var categories: [String] {
         var set = Set<String>()
-        set.insert("Tous")
+        set.insert(allCategory)
         for item in items {
             set.insert(item.category)
         }
-        return ["Tous"] + Array(set.filter { $0 != "Tous" }).sorted()
+        return [allCategory] + Array(set.filter { $0 != allCategory }).sorted()
     }
     
     private var filteredItems: [DemoFAQItem] {
         items.filter { item in
-            let matchesCategory = (selectedCategory == "Tous") || (item.category == selectedCategory)
+            let matchesCategory = (selectedCategory == allCategory) || (item.category == selectedCategory)
             let matchesSearch = searchQuery.isEmpty ||
                 item.question.localizedCaseInsensitiveContains(searchQuery) ||
                 item.answer.localizedCaseInsensitiveContains(searchQuery)

@@ -4,6 +4,7 @@ import MoraxCockpitKit
 
 extension Notification.Name {
     static let moraxNavigateToTab = Notification.Name("moraxNavigateToTab")
+    static let moraxShowOnboarding = Notification.Name("moraxShowOnboarding")
 }
 
 @main
@@ -32,6 +33,11 @@ struct MoraxCockpitApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             SidebarCommands()
+            CommandGroup(after: .appInfo) {
+                Button("Rechercher les mises à jour…") {
+                    AppUpdater.shared.checkForUpdates()
+                }
+            }
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background {
@@ -78,8 +84,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.post(name: .moraxNavigateToTab, object: GarageNavigationItem.dashboard)
         }
         
-        // Automated update check if enabled in settings
-        UpdateService.shared.checkOnLaunchIfNeeded(frequency: AppSettings.shared.updateCheckFrequency)
+        // Sparkle when the build carries its key, otherwise the GitHub release check.
+        AppUpdater.shared.start(frequency: AppSettings.shared.updateCheckFrequency)
 
         // Optional Morax One link: restores the session and sends waiting maintenance
         // facts. Returns at once when no Morax One client id is configured.

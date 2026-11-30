@@ -12,6 +12,17 @@ public enum UpdateCheckFrequency: String, CaseIterable, Identifiable, Codable, S
     case disabled = "Désactivé"
     
     public var id: String { rawValue }
+
+    /// Shown in Settings; `rawValue` is what is stored and must not change.
+    public var displayName: String {
+        switch self {
+        case .silent: return String(localized: "Silencieux")
+        case .onLaunch: return String(localized: "Au lancement")
+        case .daily: return String(localized: "Quotidien")
+        case .weekly: return String(localized: "Hebdomadaire")
+        case .disabled: return String(localized: "Désactivé")
+        }
+    }
 }
 
 public enum TemperatureUnit: String, CaseIterable, Identifiable, Codable, Sendable {
@@ -21,6 +32,16 @@ public enum TemperatureUnit: String, CaseIterable, Identifiable, Codable, Sendab
     case kelvin = "Kelvin (K)"
     
     public var id: String { rawValue }
+
+    /// Shown in Settings; `rawValue` is what is stored and must not change.
+    public var displayName: String {
+        switch self {
+        case .system: return String(localized: "Système")
+        case .celsius: return String(localized: "Celsius (°C)")
+        case .fahrenheit: return String(localized: "Fahrenheit (°F)")
+        case .kelvin: return String(localized: "Kelvin (K)")
+        }
+    }
     
     public func formatTemperature(celsius: Double?) -> String? {
         guard let c = celsius else { return nil }
@@ -51,6 +72,15 @@ public enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable, Send
     case dark = "Sombre"
     
     public var id: String { rawValue }
+
+    /// Shown in Settings; `rawValue` is what is stored and must not change.
+    public var displayName: String {
+        switch self {
+        case .system: return String(localized: "Système")
+        case .light: return String(localized: "Clair")
+        case .dark: return String(localized: "Sombre")
+        }
+    }
     
     public var colorScheme: ColorScheme? {
         switch self {
@@ -72,7 +102,8 @@ public enum AppAppearanceMode: String, CaseIterable, Identifiable, Codable, Send
 @Observable
 @MainActor
 public final class AppSettings {
-    public static let shared = AppSettings()
+    /// Shared with the menu bar helper, which reads the main app's preferences.
+    public static let shared = AppSettings(defaults: MoraxDefaults.shared)
     
     @ObservationIgnored
     private let defaults: UserDefaults
@@ -142,6 +173,7 @@ public final class AppSettings {
 
     /// UserDefaults keys that views read directly through `@AppStorage`.
     nonisolated public static let usageQuotasEnabledKey = Keys.usageQuotasEnabled
+    nonisolated public static let usageCockpitBaseURLKey = Keys.usageCockpitBaseURL
     nonisolated public static let higgsfieldMonitoringEnabledKey = Keys.higgsfieldMonitoringEnabled
     nonisolated public static let metamuseMonitoringEnabledKey = Keys.metamuseMonitoringEnabled
     nonisolated public static let photoSyncEnabledKey = Keys.photoSyncEnabled
@@ -421,9 +453,7 @@ public final class AppSettings {
             self.menuBarShowSwapAlert = defaults.bool(forKey: Keys.menuBarShowSwapAlert)
         }
 
-        let baseURL = defaults.string(forKey: Keys.usageCockpitBaseURL)
-            ?? ProcessInfo.processInfo.environment["MORAX_USAGE_COCKPIT_BASE_URL"]
-            ?? ""
+        let baseURL = defaults.string(forKey: Keys.usageCockpitBaseURL) ?? ""
         self.usageCockpitBaseURL = baseURL
         // Optional features start off unless this Mac already uses them. The probe runs
         // only when one of them was never toggled, and the chosen default is saved so the
@@ -449,12 +479,8 @@ public final class AppSettings {
             environment().hasPhotoSyncConfiguration
         }
 
-        self.metamuseProjectID = defaults.string(forKey: Keys.metamuseProjectID)
-            ?? ProcessInfo.processInfo.environment["MORAX_METAMUSE_PROJECT_ID"]
-            ?? ""
-        self.metamuseTeamID = defaults.string(forKey: Keys.metamuseTeamID)
-            ?? ProcessInfo.processInfo.environment["MORAX_METAMUSE_TEAM_ID"]
-            ?? ""
+        self.metamuseProjectID = defaults.string(forKey: Keys.metamuseProjectID) ?? ""
+        self.metamuseTeamID = defaults.string(forKey: Keys.metamuseTeamID) ?? ""
 
         // Listen for system theme change (day/night transition in Auto mode or System Settings change)
         DistributedNotificationCenter.default().addObserver(
@@ -552,6 +578,12 @@ public final class AppSettings {
 }
 
 extension AppSettings {
+    /// The quota server card shows only when it is turned on and a server URL is set:
+    /// clearing the URL hides it even if the toggle stayed on.
+    nonisolated public static func showsUsageQuotaCard(enabled: Bool, baseURL: String) -> Bool {
+        enabled && !baseURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// The stored value of `key`, or `defaultValue()` saved as the new stored value.
     static func storedOrDefault(_ key: String, in defaults: UserDefaults, defaultValue: () -> Bool) -> Bool {
         if defaults.object(forKey: key) != nil {

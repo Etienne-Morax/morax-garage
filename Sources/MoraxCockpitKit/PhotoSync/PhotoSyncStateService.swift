@@ -184,8 +184,8 @@ public final class PhotoSyncStateService {
                 await self?.finishScan(results: [], wasCancelled: true)
                 return
             }
-            if ssdAnswer == nil { warnings.append("Le SSD ne répond pas : il est traité comme débranché.") }
-            if nasAnswer == nil { warnings.append("Le NAS ne répond pas : il est traité comme débranché.") }
+            if ssdAnswer == nil { warnings.append(String(localized: "Le SSD ne répond pas : il est traité comme débranché.")) }
+            if nasAnswer == nil { warnings.append(String(localized: "Le NAS ne répond pas : il est traité comme débranché.")) }
             let ssdOnline = ssdAnswer ?? false
             let nasOnline = nasAnswer ?? false
 
@@ -198,7 +198,7 @@ public final class PhotoSyncStateService {
                 )
             }
             guard let listing else {
-                let warning = Task.isCancelled ? nil : "Liste des projets interrompue : un disque ne répond plus. Résultats précédents conservés."
+                let warning = Task.isCancelled ? nil : String(localized: "Liste des projets interrompue : un disque ne répond plus. Résultats précédents conservés.")
                 await self?.finishScan(results: [], wasCancelled: true, warning: warning)
                 return
             }
@@ -220,7 +220,7 @@ public final class PhotoSyncStateService {
                 guard let status else {
                     // A project that cannot be read in time means a volume stopped answering:
                     // every following project would hang the same way, so stop here.
-                    let warning = Task.isCancelled ? nil : "Vérification de « \(name) » interrompue : un disque ne répond plus. Résultats précédents conservés."
+                    let warning = Task.isCancelled ? nil : String(localized: "Vérification de « \(name) » interrompue : un disque ne répond plus. Résultats précédents conservés.")
                     await self?.finishScan(results: [], wasCancelled: true, warning: warning)
                     return
                 }
@@ -392,8 +392,8 @@ public final class PhotoSyncStateService {
         }
     }
 
-    static let volumeNotAnsweringMessage = "Le disque ne répond plus (débranché ou NAS injoignable) : relance la copie quand il est de retour."
-    static let verificationTimedOutMessage = "Vérification impossible : le disque ne répond plus. Relance Vérifier quand il est de retour."
+    static var volumeNotAnsweringMessage: String { String(localized: "Le disque ne répond plus (débranché ou NAS injoignable) : relance la copie quand il est de retour.") }
+    static var verificationTimedOutMessage: String { String(localized: "Vérification impossible : le disque ne répond plus. Relance Vérifier quand il est de retour.") }
 
     /// The plan's file-system checks, as a message, or `nil` when the copy can start.
     nonisolated private static func validationFailure(of plan: PhotoSyncCopyPlan) -> String? {
@@ -461,16 +461,16 @@ public final class PhotoSyncStateService {
         if !wasCancelled {
             updateJob(job.id) {
                 guard case .refreshed(let refreshed) = outcome else {
-                    $0.state = .failed(outcome == .timedOut ? Self.verificationTimedOutMessage : (rsyncError ?? "La copie est incomplète après vérification."))
+                    $0.state = .failed(outcome == .timedOut ? Self.verificationTimedOutMessage : (rsyncError ?? String(localized: "La copie est incomplète après vérification.")))
                     return
                 }
                 let status = job.plan.leg == .macToSSD ? refreshed.macToSSD : refreshed.ssdToNAS
                 if status.isSynced {
                     $0.state = .finished
                 } else if status == .unverifiable {
-                    $0.state = .failed(rsyncError ?? "Vérification impossible : une copie n'a pu être lue qu'en partie.")
+                    $0.state = .failed(rsyncError ?? String(localized: "Vérification impossible : une copie n'a pu être lue qu'en partie."))
                 } else {
-                    $0.state = .failed(rsyncError ?? "La copie est incomplète après vérification.")
+                    $0.state = .failed(rsyncError ?? String(localized: "La copie est incomplète après vérification."))
                 }
             }
         }

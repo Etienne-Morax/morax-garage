@@ -12,6 +12,19 @@ public enum SpaceSuggestionSource: String, CaseIterable, Identifiable, Codable, 
 
     public var id: String { rawValue }
 
+    /// Localized label; `rawValue` stays the French key persisted with cached suggestions.
+    public var displayName: String {
+        switch self {
+        case .cleanupCaches: return String(localized: "Caches & Artefacts")
+        case .largeOldFiles: return String(localized: "Gros fichiers oubliés")
+        case .duplicates: return String(localized: "Doublons identiques")
+        case .aiModels: return String(localized: "Modèles IA")
+        case .unusedApps: return String(localized: "Applications lourdes")
+        case .systemExtras: return String(localized: "Xcode, iOS & Système")
+        case .aiDev: return String(localized: "Agents IA & dev")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .cleanupCaches: return "trash.fill"
@@ -177,6 +190,13 @@ public enum UnifiedScanMode: String, CaseIterable, Identifiable, Sendable {
     case full = "Scan Complet (+ Disque)"
 
     public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .quick: return String(localized: "Scan Rapide")
+        case .full: return String(localized: "Scan Complet (+ Disque)")
+        }
+    }
 }
 
 public enum StorageScanDomain: String, CaseIterable, Identifiable, Sendable {
@@ -187,6 +207,16 @@ public enum StorageScanDomain: String, CaseIterable, Identifiable, Sendable {
     case extras = "Xcode & Système"
 
     public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .cleanup: return String(localized: "Cleanup & Cache")
+        case .storageMap: return String(localized: "Storage Map")
+        case .aiModels: return String(localized: "Modèles IA")
+        case .apps: return String(localized: "Applications")
+        case .extras: return String(localized: "Xcode & Système")
+        }
+    }
 
     public var iconName: String {
         switch self {

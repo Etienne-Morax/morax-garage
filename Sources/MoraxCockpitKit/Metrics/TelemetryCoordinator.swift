@@ -17,6 +17,10 @@ public enum TelemetryFeed: String, CaseIterable, Hashable, Sendable {
     case metaMuse
     /// OpenAI organization costs polling (admin key).
     case openAICosts
+    /// Anthropic organization costs polling (Admin API key).
+    case anthropicCosts
+    /// Claude subscription limits saved by the Claude Code status line (local file).
+    case claudeRateLimits
 }
 
 /// Why the coordinator holds every feed off.
@@ -98,7 +102,9 @@ public final class TelemetryCoordinator {
             .usage: UsageQuotaService.shared,
             .higgsfield: HiggsfieldCreditService.shared,
             .metaMuse: MetaMuseService.shared,
-            .openAICosts: OpenAICostsService.shared
+            .openAICosts: OpenAICostsService.shared,
+            .anthropicCosts: AnthropicCostsService.shared,
+            .claudeRateLimits: ClaudeRateLimitService.shared
         ]
         self.stopGracePeriod = stopGracePeriod
         if let powerNotificationCenter {
@@ -278,12 +284,13 @@ public enum TelemetryConsumer {
 /// this set when it appears, re-acquires it when a card is toggled and releases it
 /// when it disappears. Keeping the computation here makes that set testable.
 public enum DashboardTelemetryDemand {
-    /// Feeds shown by the dashboard whatever the user's card preferences.
-    public static let baseFeeds: Set<TelemetryFeed> = [.system, .network, .process]
+    /// Feeds shown by the dashboard whatever the user's card preferences. The billed
+    /// API costs feeds stop by themselves when no admin key is stored.
+    public static let baseFeeds: Set<TelemetryFeed> = [.system, .network, .process, .openAICosts, .anthropicCosts, .claudeRateLimits]
 
     public static func feeds(showUsageQuotas: Bool, showHiggsfield: Bool) -> Set<TelemetryFeed> {
         var feeds = baseFeeds
-        if showUsageQuotas { feeds.formUnion([.usage, .openAICosts]) }
+        if showUsageQuotas { feeds.insert(.usage) }
         if showHiggsfield { feeds.insert(.higgsfield) }
         return feeds
     }

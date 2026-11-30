@@ -295,7 +295,7 @@ public struct TreemapCanvasView: View {
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textPrimary)
 
-                Text(item.category.rawValue)
+                Text(item.category.displayName)
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(item.categoryColor)
             }

@@ -123,8 +123,8 @@ struct CleanupResultsView: View {
                         .controlSize(.small)
                         .disabled(!canTrashSelection)
                         .help(cleanupState.selectionExceedsBatchSizeCap
-                              ? "Sélection au-dessus de la limite par lot : allège-la pour continuer."
-                              : "Mettre la sélection à la Corbeille")
+                              ? String(localized: "Sélection au-dessus de la limite par lot : allège-la pour continuer.")
+                              : String(localized: "Mettre la sélection à la Corbeille"))
                     }
                 }
             }

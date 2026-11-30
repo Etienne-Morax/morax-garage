@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<a id="105"></a>
+## [1.0.5] - 2026-11-29
+
+### Mise à jour depuis 1.0.4
+- La 1.0.4 n'a pas Sparkle : téléchargez la 1.0.5 une fois depuis la page des releases et remplacez l'app. Les versions suivantes arriveront dans l'app.
+- Si vous aviez installé `Morax Garage Menu.app` depuis le DMG 1.0.4, vous pouvez la supprimer de Applications : le mini cockpit est dans Morax Garage (Réglages, « Afficher Morax Garage dans la barre des menus »).
+
+### Added
+- Mises à jour dans l'app avec Sparkle 2 : Morax Garage > « Rechercher les mises à jour… » ou Réglages > À propos. Sparkle télécharge la nouvelle version, vérifie sa signature EdDSA et demande avant de l'installer. Le réglage « Vérifier les mises à jour » fixe la fréquence. Les releases publiques joignent un `appcast.xml` signé.
+- L'app parle anglais sur un Mac réglé dans une autre langue que le français (catalogue `Localizable.xcstrings`, langue source français). Toute l'interface est traduite (tableau de bord, Gain d'espace, Storage Map, compteurs IA, mini cockpit, guide) ; les dates suivent la langue du Mac. Les analyses gardées en cache restent dans leur langue jusqu'au prochain scan. Le choix se fait par Mac ou par app (Réglages Système > Général > Langue et région > Applications). `scripts/l10n/update-localizations.sh` remet le catalogue à jour depuis le code.
+- Accueil au premier lancement en 4 étapes (présentation, accès complet au disque avec son état en direct, barre des menus, comptes facultatifs). Chaque étape se passe ; « Revoir l'accueil » dans Réglages > À propos le relance.
+- Jauge d'abonnement Claude (Pro, Max, Ultra) : limites officielles 5 h et 7 jours lues dans la ligne d'état de Claude Code (`rate_limits`). Désactivée par défaut ; l'activer dans Réglages > Comptes demande votre accord, modifie `~/.claude/settings.json` (copie gardée), conserve votre ligne d'état et n'enregistre que ces limites, en local. Aucune connexion Claude.ai ni aucun jeton n'est utilisé. « Désactiver » remet la ligne d'état d'avant.
+- Dépense de l'API Anthropic ce mois-ci (clients de l'API) : clé Admin API (`sk-ant-admin…`) au trousseau, relevé par `/v1/organizations/cost_report`, carte sur le tableau de bord et ligne « Anthropic API » dans Réglages > Comptes. Elle ne mesure pas l'abonnement Claude Pro/Max.
+- Les dépenses OpenAI et Anthropic relevées avec vos clés admin s'affichent même sans le serveur de quotas.
+- Réglages > « Dossiers de projets » : choisir les dossiers où chercher les projets de code (nettoyage des builds et dépendances, « Libérer l'espace »), au lieu d'une liste fixe. Tant que la liste n'est pas modifiée, les dossiers habituels présents sur le Mac sont utilisés.
+- Réglages > « Comptes » : une ligne par compte externe (Higgsfield, Meta Muse, OpenAI API, serveur de quotas) avec son état (Non installé, Non connecté, Connecté, Erreur) et l'action qui fait avancer : copier la commande d'installation, se connecter (le CLI ouvre le navigateur depuis le Terminal), se déconnecter (`higgsfield auth logout`) ou retirer la clé OpenAI du trousseau. L'app ne garde aucun jeton de session.
+
+### Changed
+- Le DMG public ne contient plus que `Morax Garage.app` (avec le lien Applications et le LISEZ-MOI). Le mini cockpit de la barre des menus est dans l'app elle-même ; l'app séparée `Morax Garage Menu` n'est plus distribuée par le DMG, car les mises à jour Sparkle ne l'auraient jamais mise à jour. Les builds depuis les sources l'installent toujours.
+- Une release non notarisée ne publie pas d'`appcast.xml` : la mise à jour dans l'app ne propose que des DMG notarisés.
+- L'app de la barre des menus (Morax Garage Menu) suit les réglages de l'app principale (URL du serveur de quotas, éléments affichés, marge disque…) au lieu de garder les siens. Elle n'ouvre plus le trousseau : elle affiche les quotas que l'app principale a mis en cache, sans seconde demande d'accès.
+- Réglages > À propos affiche la vraie version de l'app au lieu de « 1.0.0 ».
+- Le serveur de quotas auto-hébergé (`/api/usage/quotas`) passe dans Compteurs IA > « Avancé », replié tant qu'aucun serveur n'est configuré. Sa carte n'apparaît que si elle est activée et qu'une URL de serveur est renseignée.
+- Les Réglages lisent les clés du trousseau hors du fil principal : une demande d'accès au trousseau ne fige plus la fenêtre.
+- Compilation depuis les sources : Xcode 26.6 (Swift 6.3) ou plus récent est requis. Swift 6.1 (Xcode 16) plante en compilant le build release ; `install-from-source.sh` le refuse désormais avec un message clair. Le workflow de release tourne sur `macos-26` avec le Xcode le plus récent de l'image.
+
+### Fixed
+- Le bouton « Me connecter au compte » de la carte Higgsfield ouvre la connexion dans le Terminal par un script `.command`, sans AppleScript : une app notarisée ne pouvait pas piloter le Terminal et affichait pourtant « Connexion lancée ». Sans Terminal, la commande est copiée et l'app le dit.
+- La commande d'installation du CLI Higgsfield affichée partout est `brew install higgsfield-ai/tap/higgsfield`.
+
+### Removed
+- Les variables d'environnement `MORAX_USAGE_COCKPIT_BASE_URL`, `MORAX_METAMUSE_PROJECT_ID`, `MORAX_METAMUSE_TEAM_ID` et `MORAX_PHOTOSYNC_*` ne sont plus lues : une app ouverte depuis le Finder ne les recevait pas. Tout se règle dans les Réglages.
+
 <a id="104"></a>
 ## [1.0.4] - 2026-11-29
 

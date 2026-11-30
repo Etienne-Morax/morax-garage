@@ -167,7 +167,7 @@ public struct MoraxMenuBarContent: View {
     @State private var purgeModel = ClaudeSpacePurgeModel.shared
     @State private var reclaimEstimate = SpaceReclaimEstimateModel.shared
     @State private var actionStatusText: String? = nil
-    @AppStorage(AppSettings.diskBufferTargetGBKey) private var diskBufferTargetGB: Double = AppSettings.defaultDiskBufferTargetGB
+    @AppStorage(AppSettings.diskBufferTargetGBKey, store: MoraxDefaults.shared) private var diskBufferTargetGB: Double = AppSettings.defaultDiskBufferTargetGB
     
     public init(
         metrics: SystemMetricsService = .shared,
@@ -365,12 +365,12 @@ public struct MoraxMenuBarContent: View {
                 Button(action: {
                     guard !isBoosting else { return }
                     isBoosting = true
-                    actionStatusText = "Optimisation Vibe Coding..."
+                    actionStatusText = String(localized: "Optimisation Vibe Coding...")
                     Task {
                         let res = await VibeCodingBoostService.shared.boostSystem()
                         await MainActor.run {
                             isBoosting = false
-                            actionStatusText = "⚡ \(res.summary)"
+                            actionStatusText = String(localized: "⚡ \(res.summary)")
                         }
                     }
                 }) {
@@ -444,7 +444,7 @@ public struct MoraxMenuBarContent: View {
             }) {
                 HStack {
                     Image(systemName: "macwindow.on.rectangle")
-                    Text(AppSettings.shared.miniCockpitEnabled ? "Masquer le Mini Cockpit" : "Afficher le Mini Cockpit HUD")
+                    Text(AppSettings.shared.miniCockpitEnabled ? String(localized: "Masquer le Mini Cockpit") : String(localized: "Afficher le Mini Cockpit HUD"))
                 }
             }
             .buttonStyle(.bordered)
@@ -476,12 +476,12 @@ public struct MoraxMenuBarContent: View {
 }
 
 public struct MenuBarMetricRow: View {
-    public let title: String
+    public let title: LocalizedStringKey
     public let value: String
     public let fraction: Double
     public let color: Color
     
-    public init(title: String, value: String, fraction: Double, color: Color) {
+    public init(title: LocalizedStringKey, value: String, fraction: Double, color: Color) {
         self.title = title
         self.value = value
         self.fraction = fraction

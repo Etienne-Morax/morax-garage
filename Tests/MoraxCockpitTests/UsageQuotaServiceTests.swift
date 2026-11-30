@@ -222,6 +222,32 @@ struct UsageQuotaServiceTests {
         }
     }
 
+    @Test("the menu bar helper shows the main app's cached snapshot without the Keychain or the network")
+    func helperFollowsCacheOnly() async throws {
+        let directory = try makeDirectory()
+        let snapshot = makeSnapshot(capturedAt: now, resetAt: now.addingTimeInterval(3_600))
+        try encoded(snapshot).write(to: directory)
+        UsageQuotaURLProtocol.respond(status: 200, data: Data())
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [UsageQuotaURLProtocol.self]
+        let keyReads = OSAllocatedUnfairLock(initialState: 0)
+        let service = UsageQuotaService(fileManager: .default, session: URLSession(configuration: configuration),
+                                        now: { [now] in now }, cacheDirectory: directory, readsSecrets: false)
+        service.configure(baseURLProvider: { URL(string: "https://garage.test") }, keyProvider: {
+            keyReads.withLock { $0 += 1 }
+            return "test-key"
+        })
+
+        service.startMonitoring()
+        #expect(await waitUntil { if case .restored = service.state { return true } else { return false } })
+        try await Task.sleep(for: .milliseconds(150))
+        service.stopMonitoring()
+
+        #expect(service.cachedSnapshot?.gauges.first?.provider == "claude")
+        #expect(keyReads.withLock { $0 } == 0)
+        #expect(UsageQuotaURLProtocol.requestCount == 0)
+    }
+
     private func makeService(directory: URL, clock: MutableTestClock? = nil,
                              baseURL: String = "https://garage.test") -> UsageQuotaService {
         let configuration = URLSessionConfiguration.ephemeral

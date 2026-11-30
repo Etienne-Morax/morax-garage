@@ -9,11 +9,11 @@ public enum PermanentRemoverError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .missing: return "Introuvable : déjà supprimé ?"
-        case .symbolicLink: return "Lien symbolique : jamais suivi ni supprimé."
-        case .outsideAllowedRoot: return "Hors du dossier autorisé : refusé."
-        case .refusedBySafetyGate(let reason): return "Chemin protégé : \(reason)"
-        case .deletionFailed(_, let reason): return "Suppression incomplète : \(reason)"
+        case .missing: return String(localized: "Introuvable : déjà supprimé ?")
+        case .symbolicLink: return String(localized: "Lien symbolique : jamais suivi ni supprimé.")
+        case .outsideAllowedRoot: return String(localized: "Hors du dossier autorisé : refusé.")
+        case .refusedBySafetyGate(let reason): return String(localized: "Chemin protégé : \(reason)")
+        case .deletionFailed(_, let reason): return String(localized: "Suppression incomplète : \(reason)")
         }
     }
 }

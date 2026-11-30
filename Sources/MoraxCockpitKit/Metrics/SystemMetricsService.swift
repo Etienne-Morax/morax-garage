@@ -234,7 +234,7 @@ public struct SystemSnapshot: Sendable {
     
     /// Core layout as shown in the UI: clustered on Apple Silicon, a single count on Intel.
     public var coreLayoutLabel: String {
-        eCoreCount > 0 ? "\(pCoreCount)P / \(eCoreCount)E COEURS" : "\(pCoreCount) COEURS"
+        eCoreCount > 0 ? String(localized: "\(pCoreCount)P / \(eCoreCount)E COEURS") : String(localized: "\(pCoreCount) COEURS")
     }
 
     public var swapUsedFraction: Double {

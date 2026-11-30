@@ -85,8 +85,7 @@ final class OptionalFeatureDefaultsTests: XCTestCase {
 
         let detected = OptionalFeatureEnvironment.detect(
             defaults: defaults,
-            usageCockpitBaseURL: " https://cockpit.example ",
-            environment: [:]
+            usageCockpitBaseURL: " https://cockpit.example "
         )
 
         XCTAssertTrue(detected.hasUsageCockpitURL)
@@ -96,21 +95,16 @@ final class OptionalFeatureDefaultsTests: XCTestCase {
     func testDetectReportsNothingSetUpForABlankURLAndNoSavedRoots() {
         let detected = OptionalFeatureEnvironment.detect(
             defaults: defaults,
-            usageCockpitBaseURL: "   ",
-            environment: [:]
+            usageCockpitBaseURL: "   "
         )
 
         XCTAssertFalse(detected.hasUsageCockpitURL)
         XCTAssertFalse(detected.hasPhotoSyncConfiguration)
     }
 
-    func testDetectHonoursPhotoSyncRootsFromTheEnvironment() {
-        let detected = OptionalFeatureEnvironment.detect(
-            defaults: defaults,
-            usageCockpitBaseURL: "",
-            environment: ["MORAX_PHOTOSYNC_NAS_ROOT": "/Volumes/Archive"]
-        )
-
-        XCTAssertTrue(detected.hasPhotoSyncConfiguration)
+    func testQuotaServerCardNeedsTheToggleAndAServerURL() {
+        XCTAssertTrue(AppSettings.showsUsageQuotaCard(enabled: true, baseURL: "https://quotas.example"))
+        XCTAssertFalse(AppSettings.showsUsageQuotaCard(enabled: true, baseURL: "   "))
+        XCTAssertFalse(AppSettings.showsUsageQuotaCard(enabled: false, baseURL: "https://quotas.example"))
     }
 }

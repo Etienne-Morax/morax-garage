@@ -178,9 +178,9 @@ public final class CleanupStateService {
         timeFormatter.dateStyle = .none
         
         if calendar.isDateInToday(date) {
-            return "Aujourd'hui à \(timeFormatter.string(from: date))"
+            return String(localized: "Aujourd'hui à \(timeFormatter.string(from: date))")
         } else if calendar.isDateInYesterday(date) {
-            return "Hier à \(timeFormatter.string(from: date))"
+            return String(localized: "Hier à \(timeFormatter.string(from: date))")
         } else {
             let dateFormatter = DateFormatter()
             dateFormatter.dateStyle = .short
@@ -600,7 +600,7 @@ public final class CleanupStateService {
         cancelEstimation()
         isEstimating = true
         currentlyEstimatingScanner = scanner
-        estimationProgressText = "Estimation en cours..."
+        estimationProgressText = String(localized: "Estimation en cours...")
         let scanRunner = self.scanRunner
         let startedAt = Date()
 

@@ -11,7 +11,15 @@ public enum MiniCockpitHealthState: String, Sendable, CaseIterable, Identifiable
     
     public var id: String { rawValue }
     
-    public var label: String { rawValue }
+    /// Display label. `rawValue` stays the stable French identifier.
+    public var label: String {
+        switch self {
+        case .normal: return String(localized: "NORMAL")
+        case .loaded: return String(localized: "CHARGÉ")
+        case .saturated: return String(localized: "SATURÉ")
+        case .unavailable: return String(localized: "INDISPONIBLE")
+        }
+    }
     
     public var color: Color {
         switch self {
@@ -59,13 +67,13 @@ public enum MiniCockpitHealthState: String, Sendable, CaseIterable, Identifiable
     public var accessibilityDescription: String {
         switch self {
         case .normal:
-            return "État système normal. CPU, GPU et mémoire dans les plages optimales."
+            return String(localized: "État système normal. CPU, GPU et mémoire dans les plages optimales.")
         case .loaded:
-            return "Système chargé. CPU, GPU ou mémoire sous contrainte soutenue."
+            return String(localized: "Système chargé. CPU, GPU ou mémoire sous contrainte soutenue.")
         case .saturated:
-            return "Système saturé. Forte contrainte CPU, GPU, mémoire ou swap détectée."
+            return String(localized: "Système saturé. Forte contrainte CPU, GPU, mémoire ou swap détectée.")
         case .unavailable:
-            return "Télémétrie indisponible."
+            return String(localized: "Télémétrie indisponible.")
         }
     }
 }

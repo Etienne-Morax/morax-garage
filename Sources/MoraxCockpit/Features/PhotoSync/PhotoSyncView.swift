@@ -108,9 +108,9 @@ public struct PhotoSyncView: View {
 
     private var lastScanText: String {
         guard let date = service.lastScanDate else {
-            return "Compare chaque projet fichier par fichier : Mac → SSD → NAS"
+            return String(localized: "Compare chaque projet fichier par fichier : Mac → SSD → NAS")
         }
-        return "Dernière vérification \(date.formatted(.relative(presentation: .named)))"
+        return String(localized: "Dernière vérification \(date.formatted(.relative(presentation: .named)))")
     }
 
     // MARK: - Summary
@@ -199,9 +199,9 @@ public struct PhotoSyncView: View {
                 .padding(.vertical, 40)
         } else if visibleProjects.isEmpty {
             ContentUnavailableView(
-                filter == .pending ? "Tout est synchronisé" : "Aucun projet",
+                filter == .pending ? String(localized: "Tout est synchronisé") : String(localized: "Aucun projet"),
                 systemImage: filter == .pending ? "checkmark.circle" : "photo.on.rectangle",
-                description: Text(filter == .pending ? "Aucune copie en attente sur le SSD ni sur le NAS." : "Aucun projet ne correspond.")
+                description: Text(filter == .pending ? String(localized: "Aucune copie en attente sur le SSD ni sur le NAS.") : String(localized: "Aucun projet ne correspond."))
             )
             .padding(.vertical, 30)
         } else {
@@ -232,9 +232,9 @@ enum PhotoSyncFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .pending: return "À faire"
-        case .ssd: return "Sur le SSD"
-        case .all: return "Tous"
+        case .pending: return String(localized: "À faire")
+        case .ssd: return String(localized: "Sur le SSD")
+        case .all: return String(localized: "Tous")
         }
     }
 
@@ -262,12 +262,12 @@ private struct VolumeChip: View {
             .foregroundStyle(isOnline ? MoraxTheme.successGreen : MoraxTheme.textMuted)
             .background((isOnline ? MoraxTheme.successGreen : MoraxTheme.textMuted).opacity(0.12))
             .clipShape(.capsule)
-            .help(isOnline ? "\(title) connecté" : "\(title) non connecté")
+            .help(isOnline ? String(localized: "\(title) connecté") : String(localized: "\(title) non connecté"))
     }
 }
 
 private struct SummaryTile: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: Int
     let systemImage: String
     let tint: Color
@@ -341,7 +341,7 @@ private struct PhotoSyncSettingsPopover: View {
         .frame(width: 420)
     }
 
-    private func pathField(_ title: String, text: Binding<String>) -> some View {
+    private func pathField(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(MoraxTheme.textSecondary)
             HStack {

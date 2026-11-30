@@ -86,14 +86,14 @@ public actor FreeSpaceGuard {
             return .permissionDenied
         }
         let posted = await notifier.postLowSpaceAlert(
-            title: "Espace disque bas",
+            title: String(localized: "Espace disque bas"),
             body: Self.alertBody(freeGB: freeGB, thresholdGB: threshold)
         )
         return posted ? .notified : .postFailed
     }
 
     static func alertBody(freeGB: Double, thresholdGB: Double) -> String {
-        String(format: "%.0f Go libres, sous la réserve de %.0f Go. Cliquer pour ouvrir « Libérer l'espace ».", freeGB, thresholdGB)
+        String(format: String(localized: "%.0f Go libres, sous la réserve de %.0f Go. Cliquer pour ouvrir « Libérer l'espace »."), freeGB, thresholdGB)
     }
 
     /// Same measure as the dashboard and menu bar gauge, so the alert and the gauge agree.
@@ -104,8 +104,8 @@ public actor FreeSpaceGuard {
 
     public static let configuredThresholdGB: @Sendable () -> Double = {
         let key = AppSettings.diskBufferTargetGBKey
-        guard UserDefaults.standard.object(forKey: key) != nil else { return AppSettings.defaultDiskBufferTargetGB }
-        return AppSettings.clampedDiskBufferTargetGB(UserDefaults.standard.double(forKey: key))
+        guard MoraxDefaults.shared.object(forKey: key) != nil else { return AppSettings.defaultDiskBufferTargetGB }
+        return AppSettings.clampedDiskBufferTargetGB(MoraxDefaults.shared.double(forKey: key))
     }
 }
 

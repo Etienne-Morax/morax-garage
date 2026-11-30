@@ -27,3 +27,18 @@ public enum OpenAIAdminCredentials {
         return trimmed.isEmpty ? secret.delete() : secret.write(trimmed)
     }
 }
+
+/// Anthropic Admin API key (`sk-ant-admin…`). Workspace API keys cannot read
+/// `/v1/organizations/cost_report`, which reports what the organisation was billed.
+public enum AnthropicAdminCredentials {
+    private static let secret = KeychainSecret(service: UsageQuotaCredentials.service, account: "anthropic-admin-key")
+
+    public static func read() -> String? { secret.read() }
+
+    /// Stores the trimmed key, or removes the item when the field was emptied.
+    @discardableResult
+    public static func write(_ value: String) -> Bool {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? secret.delete() : secret.write(trimmed)
+    }
+}

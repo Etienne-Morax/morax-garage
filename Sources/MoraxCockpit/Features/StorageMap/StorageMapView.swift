@@ -204,7 +204,7 @@ public struct StorageMapView: View {
                         Button {
                             selectPreset(URL(fileURLWithPath: "/"))
                         } label: {
-                            Label("Disque Système (/)", systemImage: "internaldrive")
+                            Label(String(localized: "Disque Système (/)"), systemImage: "internaldrive")
                         }
                     }
                     
@@ -254,7 +254,7 @@ public struct StorageMapView: View {
                     }) {
                         HStack(spacing: 4) {
                             Image(systemName: stateService.rootNode == nil ? "magnifyingglass" : "arrow.clockwise")
-                            Text(stateService.rootNode == nil ? "Lancer l'analyse" : "Actualiser")
+                            Text(stateService.rootNode == nil ? String(localized: "Lancer l'analyse") : String(localized: "Actualiser"))
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -351,15 +351,15 @@ public struct StorageMapView: View {
     private func scanIntegrityHeadline(_ report: StorageScanReport) -> String {
         let unreadable = report.unreadableCount
         if unreadable > 0, let reconciliation = report.reconciliation, reconciliation.exceedsTolerance {
-            return "Scan incomplet : \(unreadable) dossiers non lus — \(reconciliation.formattedUnaccounted) potentiellement non comptés"
+            return String(localized: "Scan incomplet : \(unreadable) dossiers non lus — \(reconciliation.formattedUnaccounted) potentiellement non comptés")
         }
         if unreadable > 0 {
-            return "Scan incomplet : \(unreadable) dossiers non lus"
+            return String(localized: "Scan incomplet : \(unreadable) dossiers non lus")
         }
         if let reconciliation = report.reconciliation, reconciliation.exceedsTolerance {
-            return "Écart avec le volume : \(reconciliation.formattedUnaccounted) non comptés (\(String(format: "%.0f", reconciliation.discrepancyRatio * 100)) %)"
+            return String(localized: "Écart avec le volume : \(reconciliation.formattedUnaccounted) non comptés (\(String(format: "%.0f", reconciliation.discrepancyRatio * 100)) %)")
         }
-        return "Scan incomplet"
+        return String(localized: "Scan incomplet")
     }
     
     // MARK: - Breadcrumb Navigation Bar
@@ -461,7 +461,7 @@ public struct StorageMapView: View {
                         .clipShape(.rect(cornerRadius: 4))
                 }
                 .buttonStyle(.plain)
-                .help(isInspectorVisible ? "Masquer l'inspecteur pour agrandir la carte" : "Afficher l'inspecteur de détails")
+                .help(isInspectorVisible ? String(localized: "Masquer l'inspecteur pour agrandir la carte") : String(localized: "Afficher l'inspecteur de détails"))
             }
         }
         .padding(.horizontal, 16)
@@ -524,7 +524,7 @@ public struct StorageMapView: View {
                             .fill(group.category.color)
                             .frame(width: 7, height: 7)
                         
-                        Text(group.category.rawValue)
+                        Text(group.category.displayName)
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(MoraxTheme.textPrimary)
                         
@@ -546,7 +546,7 @@ public struct StorageMapView: View {
                     Circle()
                         .fill(StorageCategory.cloudNotDownloaded.color)
                         .frame(width: 7, height: 7)
-                    Text(StorageCategory.cloudNotDownloaded.rawValue)
+                    Text(StorageCategory.cloudNotDownloaded.displayName)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(MoraxTheme.textPrimary)
                     Text(ByteCountFormatter.string(fromByteCount: node.datalessLogicalBytes, countStyle: .file))
@@ -785,9 +785,9 @@ public struct StorageMapView: View {
             panel.canCreateDirectories = false
             panel.resolvesAliases = true
             panel.directoryURL = stateService.targetURL
-            panel.prompt = "Analyser ce dossier"
-            panel.message = "Choisissez n'importe quel dossier à analyser"
-            panel.title = "Sélectionner un dossier"
+            panel.prompt = String(localized: "Analyser ce dossier")
+            panel.message = String(localized: "Choisissez n'importe quel dossier à analyser")
+            panel.title = String(localized: "Sélectionner un dossier")
             
             if panel.runModal() == .OK, let url = panel.url {
                 selectPreset(url)
@@ -797,10 +797,10 @@ public struct StorageMapView: View {
     
     private func folderDisplayName(_ url: URL) -> String {
         if url.path == "/" {
-            return "Disque Système (/)"
+            return String(localized: "Disque Système (/)")
         }
         if url.path == FileManager.default.homeDirectoryForCurrentUser.path {
-            return "Dossier Personnel (~)"
+            return String(localized: "Dossier Personnel (~)")
         }
         return url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
     }
@@ -916,7 +916,7 @@ public struct DirectPathEntrySheet: View {
     private func validateAndSubmit() {
         let trimmed = pathText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Veuillez entrer un chemin de dossier."
+            errorMessage = String(localized: "Veuillez entrer un chemin de dossier.")
             return
         }
         
@@ -933,10 +933,10 @@ public struct DirectPathEntrySheet: View {
                 dismiss()
                 onSelectURL(url)
             } else {
-                errorMessage = "Le chemin spécifié est un fichier, pas un dossier."
+                errorMessage = String(localized: "Le chemin spécifié est un fichier, pas un dossier.")
             }
         } else {
-            errorMessage = "Ce dossier n'existe pas : \(url.path)"
+            errorMessage = String(localized: "Ce dossier n'existe pas : \(url.path)")
         }
     }
     
@@ -994,7 +994,7 @@ public struct DirectPathEntrySheet: View {
                         panel.canChooseDirectories = true
                         panel.allowsMultipleSelection = false
                         panel.resolvesAliases = true
-                        panel.prompt = "Analyser ce dossier"
+                        panel.prompt = String(localized: "Analyser ce dossier")
                         if panel.runModal() == .OK, let url = panel.url {
                             onSelectURL(url)
                         }
@@ -1011,7 +1011,7 @@ public struct DirectPathEntrySheet: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(MoraxTheme.textSecondary)
                 
-                Button("Analyser ce dossier") {
+                Button(String(localized: "Analyser ce dossier")) {
                     validateAndSubmit()
                 }
                 .buttonStyle(.borderedProminent)

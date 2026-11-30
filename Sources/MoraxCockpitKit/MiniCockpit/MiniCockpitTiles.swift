@@ -611,15 +611,17 @@ public struct MiniAICounterCard: View {
     
     private var accessibilityDescription: String {
         if let pct = item.usedPercent {
-            return "\(item.name) : \(Int(pct.rounded())) pourcent consommés"
+            return String(localized: "\(item.name) : \(Int(pct.rounded())) pourcent consommés")
         } else if let spend = item.spendAmount {
             if item.spendCurrency == "CR" {
-                return "\(item.name) : \(spend) crédits restants"
+                let spendText = "\(spend)"
+                return String(localized: "\(item.name) : \(spendText) crédits restants")
             } else {
-                return "\(item.name) : \(spend) dollars dépensés"
+                let spendText = "\(spend)"
+                return String(localized: "\(item.name) : \(spendText) dollars dépensés")
             }
         } else {
-            return "\(item.name) : aucune donnée"
+            return String(localized: "\(item.name) : aucune donnée")
         }
     }
 }

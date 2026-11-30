@@ -28,7 +28,7 @@ public struct CacheTargetLocator: Sendable {
 
     static let xcode = ClaudePurgeOwnerApp(name: "Xcode", bundleIdentifiers: ["com.apple.dt.Xcode"])
     static let adobeRawEditors = ClaudePurgeOwnerApp(
-        name: "Photoshop, Lightroom ou Bridge",
+        name: String(localized: "Photoshop, Lightroom ou Bridge"),
         bundleIdentifiers: ["com.adobe.Photoshop", "com.adobe.LightroomClassicCC7", "com.adobe.lightroomCC", "com.adobe.bridge"]
     )
     static let lightroomClassic = ClaudePurgeOwnerApp(name: "Lightroom Classic", bundleIdentifiers: ["com.adobe.LightroomClassicCC7"])
@@ -39,32 +39,32 @@ public struct CacheTargetLocator: Sendable {
     ].map { "Library/Developer/Xcode/\($0)" }
 
     static let toolCaches: [FixedTarget] = [
-        FixedTarget(relativePath: ".npm/_cacache", label: "Cache npm", category: .toolCaches),
-        FixedTarget(relativePath: ".cache/uv", label: "Cache uv", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/pip", label: "Cache pip", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/Yarn", label: "Cache Yarn", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/go-build", label: "Cache Go", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/CocoaPods", label: "Cache CocoaPods", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/Homebrew", label: "Téléchargements Homebrew", category: .toolCaches),
-        FixedTarget(relativePath: "Library/Caches/org.swift.swiftpm", label: "Cache SwiftPM", category: .toolCaches, ownerApp: xcode)
+        FixedTarget(relativePath: ".npm/_cacache", label: String(localized: "Cache npm"), category: .toolCaches),
+        FixedTarget(relativePath: ".cache/uv", label: String(localized: "Cache uv"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/pip", label: String(localized: "Cache pip"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/Yarn", label: String(localized: "Cache Yarn"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/go-build", label: String(localized: "Cache Go"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/CocoaPods", label: String(localized: "Cache CocoaPods"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/Homebrew", label: String(localized: "Téléchargements Homebrew"), category: .toolCaches),
+        FixedTarget(relativePath: "Library/Caches/org.swift.swiftpm", label: String(localized: "Cache SwiftPM"), category: .toolCaches, ownerApp: xcode)
     ]
 
     static let appCaches: [FixedTarget] = [
         FixedTarget(relativePath: "Library/Caches/aftershoot", label: "Aftershoot", category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "Aftershoot", bundleIdentifiers: ["com.aftershoot"])),
-        FixedTarget(relativePath: "Library/Caches/aftershoot-backend", label: "Aftershoot (moteur)", category: .appCaches,
+        FixedTarget(relativePath: "Library/Caches/aftershoot-backend", label: String(localized: "Aftershoot (moteur)"), category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "Aftershoot", bundleIdentifiers: ["com.aftershoot"])),
-        FixedTarget(relativePath: "Library/Caches/aftershoot-updater", label: "Aftershoot (mises à jour)", category: .appCaches,
+        FixedTarget(relativePath: "Library/Caches/aftershoot-updater", label: String(localized: "Aftershoot (mises à jour)"), category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "Aftershoot", bundleIdentifiers: ["com.aftershoot"])),
         FixedTarget(relativePath: "Library/Caches/com.google.antigravity", label: "Antigravity", category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "Antigravity", bundleIdentifiers: ["com.google.antigravity"])),
-        FixedTarget(relativePath: "Library/Caches/com.google.antigravity.ShipIt", label: "Antigravity (mises à jour)", category: .appCaches,
+        FixedTarget(relativePath: "Library/Caches/com.google.antigravity.ShipIt", label: String(localized: "Antigravity (mises à jour)"), category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "Antigravity", bundleIdentifiers: ["com.google.antigravity"])),
-        FixedTarget(relativePath: "Movies/CapCut/User Data/CEF/Cache", label: "CapCut (navigateur intégré)", category: .appCaches,
+        FixedTarget(relativePath: "Movies/CapCut/User Data/CEF/Cache", label: String(localized: "CapCut (navigateur intégré)"), category: .appCaches,
                     ownerApp: ClaudePurgeOwnerApp(name: "CapCut", bundleIdentifiers: ["com.lemon.lvoverseas", "com.lemon.lvpro"])),
-        FixedTarget(relativePath: "Library/Application Support/Google/GoogleUpdater/crx_cache", label: "Mises à jour Google téléchargées", category: .appCaches),
+        FixedTarget(relativePath: "Library/Application Support/Google/GoogleUpdater/crx_cache", label: String(localized: "Mises à jour Google téléchargées"), category: .appCaches),
         FixedTarget(relativePath: "Library/Caches/Adobe Camera Raw 2", label: "Camera Raw", category: .appCaches, ownerApp: adobeRawEditors),
-        FixedTarget(relativePath: "Library/Application Support/Adobe/CameraRaw/Cache", label: "Camera Raw (aperçus)", category: .appCaches, ownerApp: adobeRawEditors)
+        FixedTarget(relativePath: "Library/Application Support/Adobe/CameraRaw/Cache", label: String(localized: "Camera Raw (aperçus)"), category: .appCaches, ownerApp: adobeRawEditors)
     ]
 
     static let playwrightPath = "Library/Caches/ms-playwright"

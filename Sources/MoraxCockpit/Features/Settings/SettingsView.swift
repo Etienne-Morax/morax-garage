@@ -9,6 +9,17 @@ public enum SettingsSubTab: String, CaseIterable, Identifiable {
     case demo = "Mode Démo & Guide"
     
     public var id: String { rawValue }
+
+    /// Shown on the tab; `rawValue` identifies the tab and must not change.
+    public var title: String {
+        switch self {
+        case .general: return String(localized: "Général")
+        case .permissions: return String(localized: "Permissions")
+        case .terminal: return String(localized: "Mole Terminal")
+        case .brew: return String(localized: "Homebrew")
+        case .demo: return String(localized: "Mode Démo & Guide")
+        }
+    }
     
     public var iconName: String {
         switch self {
@@ -37,11 +48,11 @@ public enum SettingsSubTab: String, CaseIterable, Identifiable {
     
     public var shortDescription: String {
         switch self {
-        case .general: return "Apparence & Préférences"
-        case .permissions: return "Accès Disque & Sécurité macOS"
-        case .terminal: return "Console système interactive"
-        case .brew: return "Paquets & Mises à jour"
-        case .demo: return "Guide interactif & Scénarios"
+        case .general: return String(localized: "Apparence & Préférences")
+        case .permissions: return String(localized: "Accès Disque & Sécurité macOS")
+        case .terminal: return String(localized: "Console système interactive")
+        case .brew: return String(localized: "Paquets & Mises à jour")
+        case .demo: return String(localized: "Guide interactif & Scénarios")
         }
     }
 }
@@ -163,7 +174,7 @@ public struct SettingsView: View {
                                             .foregroundStyle(Color.white)
                                     }
                                     
-                                    Text(tab.rawValue)
+                                    Text(tab.title)
                                         .font(.system(size: 12, weight: isSelected ? .bold : .semibold))
                                         .foregroundStyle(isSelected ? MoraxTheme.textPrimary : MoraxTheme.textSecondary)
                                     
