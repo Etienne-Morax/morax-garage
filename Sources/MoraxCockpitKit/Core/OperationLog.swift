@@ -136,33 +136,6 @@ public final class OperationLog: @unchecked Sendable {
         return (try? String(contentsOf: logFileURL, encoding: .utf8)) ?? ""
     }
     
-    public func pruneOlderThan(days: Int = 90) {
-        lock.lock()
-        defer { lock.unlock() }
-        
-        guard fileManager.fileExists(atPath: logFileURL.path),
-              let content = try? String(contentsOf: logFileURL, encoding: .utf8) else {
-            return
-        }
-        
-        let cutoffDate = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
-        let lines = content.components(separatedBy: .newlines)
-        var keptLines: [String] = []
-        
-        for line in lines where !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            if let entry = OperationLogEntry.parse(line: line) {
-                if entry.timestamp >= cutoffDate {
-                    keptLines.append(line)
-                }
-            } else {
-                keptLines.append(line)
-            }
-        }
-        
-        let newContent = keptLines.joined(separator: "\n") + (keptLines.isEmpty ? "" : "\n")
-        try? newContent.write(to: logFileURL, atomically: true, encoding: .utf8)
-    }
-    
     public var logFilePath: String {
         logFileURL.path
     }

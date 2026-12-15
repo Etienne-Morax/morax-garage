@@ -105,11 +105,6 @@ public final class UsageQuotaService: TelemetryFeedControlling {
 
     public var currentDate: Date { clock() }
 
-    public func refreshLocalFreshness() {
-        guard let snapshot = cachedSnapshot else { return }
-        if case .restored = state { state = .restored(snapshot) }
-    }
-
     public func stopMonitoring() {
         pollingTask?.cancel()
         pollingTask = nil

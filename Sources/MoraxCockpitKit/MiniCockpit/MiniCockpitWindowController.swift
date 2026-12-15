@@ -57,14 +57,6 @@ public final class MiniCockpitWindowController: NSObject, NSWindowDelegate {
         MiniCockpitStore.shared.stop()
     }
     
-    public func toggleMiniCockpit(onOpenMainWindow: (() -> Void)? = nil) {
-        if isVisible {
-            hideMiniCockpit()
-        } else {
-            showMiniCockpit(onOpenMainWindow: onOpenMainWindow)
-        }
-    }
-    
     func registerOpenMainWindowCallback(_ callback: (() -> Void)?) {
         guard let callback else { return }
         onOpenMainWindowCallback = callback

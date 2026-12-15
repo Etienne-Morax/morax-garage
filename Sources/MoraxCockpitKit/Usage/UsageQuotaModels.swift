@@ -124,7 +124,12 @@ public struct UsageQuotaSnapshot: Codable, Equatable, Sendable {
     /// Mirrors the cockpit's STALE_AFTER_MINUTES and RESET_OVERDUE_MINUTES rules locally.
     /// Percentages and tones remain server-owned; only freshness is re-evaluated here.
     public func isLocallyStale(at now: Date = Date()) -> Bool {
-        now.timeIntervalSince(capturedAt) > Self.staleAfterMinutes * 60 || gauges.contains { $0.hasOverdueReset(at: now) }
+        isAgeStale(at: now) || gauges.contains { $0.hasOverdueReset(at: now) }
+    }
+
+    /// Age-only freshness of the capture itself, independent of any provider's reset.
+    public func isAgeStale(at now: Date = Date()) -> Bool {
+        now.timeIntervalSince(capturedAt) > Self.staleAfterMinutes * 60
     }
 
     public func localObservedLabel(at now: Date = Date()) -> String {
@@ -137,8 +142,15 @@ public extension ProviderQuotaGauge {
         windows.contains { $0.hasOverdueReset(at: now) }
     }
 
+    func hasStaleObservation(at now: Date) -> Bool {
+        guard let observedAt else { return false }
+        return now.timeIntervalSince(observedAt) > UsageQuotaSnapshot.staleAfterMinutes * 60
+    }
+
+    /// A gauge is stale when the capture is old, its own observation is old, or one of
+    /// its own windows has an overdue reset. Another provider's stale state must not mark it stale.
     func isLocallyStale(snapshot: UsageQuotaSnapshot, at now: Date) -> Bool {
-        snapshot.isLocallyStale(at: now) || hasOverdueReset(at: now)
+        snapshot.isAgeStale(at: now) || hasStaleObservation(at: now) || hasOverdueReset(at: now)
     }
 
     /// Libellé de fraîcheur affiché en pied de carte, avant l'éventuel suffixe

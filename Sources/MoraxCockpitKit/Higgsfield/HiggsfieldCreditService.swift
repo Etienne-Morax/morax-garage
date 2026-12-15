@@ -322,29 +322,4 @@ public final class HiggsfieldCreditService: TelemetryFeedControlling {
             return false
         }
     }
-    
-    /// Tente de lister les workspaces disponibles via `higgsfield workspace list --json`.
-    public func listWorkspaces() async -> [String] {
-        do {
-            let result = try await executor.execute(
-                arguments: ["workspace", "list", "--json"],
-                timeout: Self.requestTimeout
-            )
-            guard result.isSuccess else { return [] }
-            if let data = result.standardOutput.data(using: .utf8),
-               let list = try? JSONDecoder().decode([HiggsfieldWorkspaceItem].self, from: data) {
-                self.availableWorkspaces = list
-                return list.map { item in
-                    let name = item.name ?? String(localized: "Privé")
-                    return "\(name) (\(item.id))"
-                }
-            }
-            return result.standardOutput
-                .components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-        } catch {
-            return []
-        }
-    }
 }

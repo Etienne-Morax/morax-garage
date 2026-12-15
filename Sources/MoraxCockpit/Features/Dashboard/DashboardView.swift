@@ -287,6 +287,8 @@ private struct CockpitHeaderBar: View {
                         await CacheTelemetryService.shared.refreshCacheTelemetry(force: true)
                         await ProcessMetricsService.shared.refreshNow()
                         await HiggsfieldCreditService.shared.refresh()
+                        await UsageQuotaService.shared.refresh()
+                        await ClaudeRateLimitService.shared.refresh()
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                         isRefreshing = false

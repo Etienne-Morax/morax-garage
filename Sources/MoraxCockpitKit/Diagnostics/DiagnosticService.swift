@@ -107,15 +107,6 @@ public final class DiagnosticService {
             cacheSnapshot: snapshot, cacheBaselines: baselines)))
     }
 
-    public func clearForTesting() {
-        findings = []
-        findingsByCategory = [:]
-        dismissedFindingIDs = []
-        previousSnapshot = nil
-        previousProcesses = nil
-        processBaselines = [:]
-    }
-
     private func applyLoadedHistory(_ file: TelemetryHistoryFile) {
         isHistoryLoaded = true
         lastPersistedAt = file.records.last?.timestamp

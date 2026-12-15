@@ -341,19 +341,3 @@ public struct FileItem: Identifiable, Sendable, Equatable, Codable {
     }
 }
 
-/// Represents a persistent snapshot of the Cleanup / Cache scanner results on disk
-public struct CleanupSnapshot: Codable, Sendable {
-    public let scannerRawValue: String
-    public let lastScanDate: Date
-    public let items: [FileItem]
-    
-    public init(
-        scannerRawValue: String,
-        lastScanDate: Date,
-        items: [FileItem]
-    ) {
-        self.scannerRawValue = scannerRawValue
-        self.lastScanDate = lastScanDate
-        self.items = items
-    }
-}

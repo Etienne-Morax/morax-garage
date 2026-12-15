@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<a id="106"></a>
+## [1.0.6] - 2026-12-15
+
+### Fixed
+- Chaque jauge de forfait évalue désormais sa propre fraîcheur (`observedAt` > 120 min ou reset dépassé) sans marquer les forfaits voisins comme périmés.
+- Le bouton Rafraîchir du tableau de bord actualise aussi les quotas de forfaits IA et les limites d'abonnement Claude.
+
+### Changed
+- Nettoyage de code mort et d'un asset inutilisé.
+
 <a id="105"></a>
 ## [1.0.5] - 2026-11-29
 

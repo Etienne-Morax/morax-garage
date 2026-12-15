@@ -87,35 +87,6 @@ public struct DiskVolumeInfo: Identifiable, Sendable, Equatable {
     }
 }
 
-public struct MetricPoint: Identifiable, Sendable {
-    public let id = UUID()
-    public let date: Date
-    public let cpuUsage: Double
-    public let gpuUsage: Double
-    public let ramUsedBytes: Int64
-    public let swapUsedBytes: Int64
-    public let totalPowerWatts: Double
-    public let cpuTemp: Double?
-    
-    public init(
-        date: Date,
-        cpuUsage: Double,
-        gpuUsage: Double,
-        ramUsedBytes: Int64,
-        swapUsedBytes: Int64,
-        totalPowerWatts: Double,
-        cpuTemp: Double?
-    ) {
-        self.date = date
-        self.cpuUsage = cpuUsage
-        self.gpuUsage = gpuUsage
-        self.ramUsedBytes = ramUsedBytes
-        self.swapUsedBytes = swapUsedBytes
-        self.totalPowerWatts = totalPowerWatts
-        self.cpuTemp = cpuTemp
-    }
-}
-
 public struct SystemSnapshot: Sendable {
     public let timestamp: Date
     public let status: TelemetryStatus

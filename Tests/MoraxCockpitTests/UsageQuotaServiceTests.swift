@@ -120,6 +120,33 @@ struct UsageQuotaServiceTests {
         #expect(snapshot.gauges[0].worst.localResetLabel(snapshotIsStale: true, at: now).isEmpty)
     }
 
+    @Test("another provider's overdue reset does not mark a fresh gauge stale")
+    func overdueResetStaysLocalToItsGauge() {
+        let fresh = makeSnapshot(capturedAt: now.addingTimeInterval(-60), resetAt: now.addingTimeInterval(3_600))
+        let overdue = makeSnapshot(capturedAt: now.addingTimeInterval(-60), resetAt: now.addingTimeInterval(-1_800))
+        let snapshot = UsageQuotaSnapshot(ok: true, capturedAt: now.addingTimeInterval(-60),
+                                          gauges: [fresh.gauges[0], overdue.gauges[0]], paidApiMonthToDate: [])
+        #expect(!snapshot.gauges[0].isLocallyStale(snapshot: snapshot, at: now))
+        #expect(snapshot.gauges[1].isLocallyStale(snapshot: snapshot, at: now))
+        #expect(snapshot.gauges[0].footerBaseLabel(snapshot: snapshot, offline: false, at: now) == "relevé récent")
+    }
+
+    @Test("an old gauge observation without resetsAt is locally stale without affecting fresh siblings")
+    func staleObservationWithoutResetStaysLocalToItsGauge() {
+        let fresh = makeSnapshot(capturedAt: now.addingTimeInterval(-60), resetAt: now.addingTimeInterval(3_600))
+        let oldObserved = now.addingTimeInterval(-3 * 3_600)
+        let noResetWindow = QuotaWindow(windowMinutes: 300, label: "5 heures", usedPercent: 10, remainingPercent: 90,
+                                        resetsAt: nil, observedAt: oldObserved, tone: .ok,
+                                        resetLabel: "reset non communiqué", resetAtLabel: "")
+        let staleGauge = ProviderQuotaGauge(provider: "gemini", label: "Gemini", planType: "subscription",
+                                            windows: [noResetWindow], worst: noResetWindow, outer: noResetWindow, inner: nil,
+                                            tone: .ok, observedAt: oldObserved, stale: false, observedLabel: "relevé il y a 3 h")
+        let snapshot = UsageQuotaSnapshot(ok: true, capturedAt: now.addingTimeInterval(-60),
+                                          gauges: [fresh.gauges[0], staleGauge], paidApiMonthToDate: [])
+        #expect(!snapshot.gauges[0].isLocallyStale(snapshot: snapshot, at: now))
+        #expect(snapshot.gauges[1].isLocallyStale(snapshot: snapshot, at: now))
+    }
+
     @Test("backoff slows polling below the normal rate, caps, then resets after success")
     func backoffGrowsAndResets() async throws {
         let service = makeService(directory: try makeDirectory())

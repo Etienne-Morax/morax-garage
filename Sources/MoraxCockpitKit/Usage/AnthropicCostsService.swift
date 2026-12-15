@@ -212,12 +212,3 @@ extension PaidApiSpend {
         return text.contains("anthropic")
     }
 }
-
-extension UsageQuotaSnapshot {
-    /// Replaces any Anthropic API line of the cockpit feed with the billed figure.
-    public func replacingAnthropicSpend(_ spend: PaidApiSpend?) -> UsageQuotaSnapshot {
-        guard let spend else { return self }
-        let others = paidApiMonthToDate.filter { !PaidApiSpend.isAnthropicAPI($0) }
-        return UsageQuotaSnapshot(ok: ok, capturedAt: capturedAt, gauges: gauges, paidApiMonthToDate: others + [spend])
-    }
-}

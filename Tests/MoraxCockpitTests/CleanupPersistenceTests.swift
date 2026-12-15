@@ -39,34 +39,6 @@ final class CleanupPersistenceTests: XCTestCase {
         XCTAssertEqual(decoded.details, "Detailed cache note")
     }
     
-    func testCleanupSnapshotCodable() throws {
-        let testURL = URL(fileURLWithPath: "/tmp/test.dmg")
-        let item = FileItem(
-            url: testURL,
-            name: "test.dmg",
-            sizeBytes: 80_000_000,
-            modifiedDate: Date(),
-            category: .installerDMG,
-            riskTier: .rebuildCost
-        )
-        
-        let snapshot = CleanupSnapshot(
-            scannerRawValue: ScannerType.installers.rawValue,
-            lastScanDate: Date(),
-            items: [item]
-        )
-        
-        let encoder = PropertyListEncoder()
-        let data = try encoder.encode(snapshot)
-        
-        let decoder = PropertyListDecoder()
-        let decoded = try decoder.decode(CleanupSnapshot.self, from: data)
-        
-        XCTAssertEqual(decoded.scannerRawValue, ScannerType.installers.rawValue)
-        XCTAssertEqual(decoded.items.count, 1)
-        XCTAssertEqual(decoded.items.first?.name, "test.dmg")
-    }
-    
     @MainActor
     func testCleanupStateServicePersistenceLifecycle() async throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("test_cleanup_cache_\(UUID().uuidString)")

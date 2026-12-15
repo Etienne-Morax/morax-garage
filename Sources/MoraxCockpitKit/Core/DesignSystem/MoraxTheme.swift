@@ -241,10 +241,6 @@ extension View {
             isHovered: isHovered
         ))
     }
-    
-    public func cleanGlassSurface(cornerRadius: CGFloat = 10) -> some View {
-        modifier(CleanGlassCardModifier(cornerRadius: cornerRadius))
-    }
 }
 
 // MARK: - Helpers
