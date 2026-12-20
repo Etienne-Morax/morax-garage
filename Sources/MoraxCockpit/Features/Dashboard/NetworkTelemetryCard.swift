@@ -4,6 +4,7 @@ import MoraxCockpitKit
 public struct NetworkTelemetryCard: View {
     public let snapshot: NetworkSnapshot
     @State private var isHovered = false
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     public init(snapshot: NetworkSnapshot) {
         self.snapshot = snapshot
@@ -15,25 +16,27 @@ public struct NetworkTelemetryCard: View {
     }
     
     public var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: scaleMetrics.scaled(8, min: 6)) {
             // Header
             HStack {
-                HStack(spacing: 7) {
+                HStack(spacing: scaleMetrics.scaled(7, min: 5)) {
                     ZStack {
                         Circle()
                             .fill(MoraxTheme.infoBlue.opacity(0.18))
-                            .frame(width: 22, height: 22)
+                            .frame(width: scaleMetrics.scaled(22, min: 18), height: scaleMetrics.scaled(22, min: 18))
                         Image(systemName: "network")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .bold))
                             .foregroundStyle(MoraxTheme.infoBlue)
                     }
                     
                     Text("RÉSEAU LIVE")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .rounded))
                         .foregroundStyle(MoraxTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 if let ifName = snapshot.interfaceName {
                     HStack(spacing: 4) {
@@ -43,10 +46,12 @@ public struct NetworkTelemetryCard: View {
                             .shadow(color: MoraxTheme.successGreen.opacity(0.6), radius: 2.5)
                         
                         Text(ifName.uppercased())
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .font(.system(size: scaleMetrics.fontSize(9, min: 7.5), weight: .bold, design: .monospaced))
                             .foregroundStyle(MoraxTheme.textPrimary)
+                            .lineLimit(1)
                     }
-                    .padding(.horizontal, 7)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, scaleMetrics.scaled(7, min: 5))
                     .padding(.vertical, 2.5)
                     .background(MoraxTheme.surfaceSubtle.opacity(0.6))
                     .clipShape(.capsule)
@@ -54,11 +59,13 @@ public struct NetworkTelemetryCard: View {
                     Text("Inactif")
                         .font(.caption2)
                         .foregroundStyle(MoraxTheme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             
             // Global Rates: 2 Clean Glass Tiles
-            HStack(spacing: 6) {
+            HStack(spacing: scaleMetrics.scaled(6, min: 4)) {
                 // Download Tile (Cyan -> Blue)
                 NetworkRateTile(
                     title: "Download",
@@ -82,17 +89,21 @@ public struct NetworkTelemetryCard: View {
                 .overlay(MoraxTheme.border.opacity(0.5))
             
             // Top 3 Applications Section
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: scaleMetrics.scaled(6, min: 4)) {
                 HStack {
                     Text("Applications (trafic intervalle)")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .bold))
                         .foregroundStyle(MoraxTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     
-                    Spacer()
+                    Spacer(minLength: 4)
                     
                     Text("Top 3 · 2s")
-                        .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                        .font(.system(size: scaleMetrics.fontSize(9, min: 7.5), weight: .semibold, design: .monospaced))
                         .foregroundStyle(MoraxTheme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 
                 switch snapshot.topApplicationsStatus {
@@ -146,7 +157,7 @@ public struct NetworkTelemetryCard: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(14)
+        .padding(scaleMetrics.cardPadding)
         .cleanGlassCard(cornerRadius: 14, isHovered: isHovered)
         .onHover { hovering in
             isHovered = hovering
@@ -156,38 +167,42 @@ public struct NetworkTelemetryCard: View {
     private var topApplicationsList: some View {
         let maxRate = max(1.0, snapshot.topApplications.first?.totalBytesPerSecond ?? 1.0)
         
-        return VStack(spacing: 5) {
+        return VStack(spacing: scaleMetrics.scaled(5, min: 3.5)) {
             ForEach(snapshot.topApplications) { app in
                 VStack(alignment: .leading, spacing: 2.5) {
                     HStack {
                         Text(app.name)
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .semibold))
                             .foregroundStyle(MoraxTheme.textPrimary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                         
                         Spacer(minLength: 4)
                         
-                        HStack(spacing: 6) {
+                        HStack(spacing: scaleMetrics.scaled(6, min: 4)) {
                             HStack(spacing: 2) {
                                 Image(systemName: "arrow.down")
-                                    .font(.system(size: 7.5, weight: .bold))
+                                    .font(.system(size: scaleMetrics.fontSize(7.5, min: 6.5), weight: .bold))
                                     .foregroundStyle(Color(hex: "#00C6FF"))
                                 Text(formatRate(app.downloadBytesPerSecond))
-                                    .font(.system(size: 8.5, design: .monospaced))
+                                    .font(.system(size: scaleMetrics.fontSize(8.5, min: 7.2), design: .monospaced))
                                     .tabularFigures()
                                     .foregroundStyle(MoraxTheme.textSecondary)
+                                    .lineLimit(1)
                             }
                             
                             HStack(spacing: 2) {
                                 Image(systemName: "arrow.up")
-                                    .font(.system(size: 7.5, weight: .bold))
+                                    .font(.system(size: scaleMetrics.fontSize(7.5, min: 6.5), weight: .bold))
                                     .foregroundStyle(Color(hex: "#EC4899"))
                                 Text(formatRate(app.uploadBytesPerSecond))
-                                    .font(.system(size: 8.5, design: .monospaced))
+                                    .font(.system(size: scaleMetrics.fontSize(8.5, min: 7.2), design: .monospaced))
                                     .tabularFigures()
                                     .foregroundStyle(MoraxTheme.textSecondary)
+                                    .lineLimit(1)
                             }
                         }
+                        .fixedSize(horizontal: true, vertical: false)
                     }
                     
                     // Luminous Gradient Proportion Bar
@@ -225,9 +240,11 @@ private struct NetworkRateTile: View {
     let icon: String
     let gradientColors: [Color]
     let accessibilityLabel: String
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     var body: some View {
-        HStack(spacing: 6) {
+        let circleSize = scaleMetrics.scaled(22, min: 18)
+        HStack(spacing: scaleMetrics.scaled(6, min: 4)) {
             ZStack {
                 Circle()
                     .fill(
@@ -237,30 +254,31 @@ private struct NetworkRateTile: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 22, height: 22)
+                    .frame(width: circleSize, height: circleSize)
                     .shadow(color: gradientColors.first?.opacity(0.35) ?? .clear, radius: 3)
                 
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .bold))
                     .foregroundStyle(Color.white)
             }
             
             VStack(alignment: .leading, spacing: 0.5) {
                 Text(title.uppercased())
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(8, min: 6.8), weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textSecondary)
+                    .lineLimit(1)
                 Text(rateString)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(11.5, min: 9.5), weight: .bold, design: .rounded))
                     .tabularFigures()
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
             }
             
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 5)
+        .padding(.horizontal, scaleMetrics.scaled(7, min: 5))
+        .padding(.vertical, scaleMetrics.scaled(5, min: 4))
         .background(MoraxTheme.surfaceSubtle.opacity(0.5))
         .overlay(
             RoundedRectangle(cornerRadius: 7)

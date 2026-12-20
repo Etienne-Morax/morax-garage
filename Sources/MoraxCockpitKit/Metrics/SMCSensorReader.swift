@@ -17,12 +17,41 @@ public struct SMCSensorReadings: Sendable, Equatable {
     public static let empty = SMCSensorReadings(cpuTemperature: nil, gpuTemperature: nil, fanSpeedRPM: nil)
 }
 
+/// Temperatures, fan speed, and total system power read from Apple Silicon's `AppleSMC`.
+public struct AppleSiliconSMCReadings: Sendable, Equatable {
+    public let cpuTemperature: Double?
+    public let gpuTemperature: Double?
+    public let fanSpeedRPM: Int?
+    public let systemPowerWatts: Double?
+
+    public init(
+        cpuTemperature: Double?,
+        gpuTemperature: Double?,
+        fanSpeedRPM: Int?,
+        systemPowerWatts: Double?
+    ) {
+        self.cpuTemperature = cpuTemperature
+        self.gpuTemperature = gpuTemperature
+        self.fanSpeedRPM = fanSpeedRPM
+        self.systemPowerWatts = systemPowerWatts
+    }
+
+    public static let empty = AppleSiliconSMCReadings(
+        cpuTemperature: nil,
+        gpuTemperature: nil,
+        fanSpeedRPM: nil,
+        systemPowerWatts: nil
+    )
+}
+
 /// Decodes raw SMC values. Pure, so it is unit tested without hardware.
 public enum SMCValueDecoder {
     /// Readings outside this range are sensor noise (an unplugged probe reads 0 or 128 °C).
     public static let plausibleTemperatureRange: ClosedRange<Double> = 5...125
     /// Fans of Intel iMacs top out well below this.
     public static let plausibleFanRange: ClosedRange<Double> = 0...10_000
+    /// System power range in Watts for Mac laptops and desktops.
+    public static let plausiblePowerRange: ClosedRange<Double> = 0.5...400.0
 
     /// Converts an SMC payload of the given four-character type into a number.
     public static func decode(type: String, bytes: [UInt8]) -> Double? {
@@ -48,9 +77,19 @@ public enum SMCValueDecoder {
         case "ui16":
             guard bytes.count >= 2 else { return nil }
             return Double(UInt16(bytes[0]) << 8 | UInt16(bytes[1]))
+        case "ui32":
+            guard bytes.count >= 4 else { return nil }
+            return Double(UInt32(bytes[0]) << 24 | UInt32(bytes[1]) << 16 | UInt32(bytes[2]) << 8 | UInt32(bytes[3]))
         default:
             return nil
         }
+    }
+
+    public static func powerWatts(type: String, bytes: [UInt8]) -> Double? {
+        guard let value = decode(type: type, bytes: bytes), plausiblePowerRange.contains(value) else {
+            return nil
+        }
+        return value
     }
 
     public static func temperature(type: String, bytes: [UInt8]) -> Double? {
@@ -96,6 +135,7 @@ public final class SMCSensorReader: @unchecked Sendable {
     private enum Selector {
         static let handleYPCEvent: UInt32 = 2
         static let readKey: UInt8 = 5
+        static let getKeyFromIndex: UInt8 = 8
         static let getKeyInfo: UInt8 = 9
     }
 
@@ -111,6 +151,10 @@ public final class SMCSensorReader: @unchecked Sendable {
     /// Keys the SMC answered for; `nil` until a sensor has been probed.
     private var resolvedKeys: [String: String] = [:]
     private var missingSensors: Set<String> = []
+    private var didEnumerateAppleSiliconKeys = false
+    private var appleSiliconCPUKeys: [String] = []
+    private var appleSiliconGPUKeys: [String] = []
+    private var appleSiliconFanKeys: [String] = []
 
     private static let logger = Logger(subsystem: "com.morax.garage", category: "smc")
 
@@ -131,6 +175,82 @@ public final class SMCSensorReader: @unchecked Sendable {
             gpuTemperature: firstValue(sensor: "gpu", keys: Self.gpuTemperatureKeys, decode: SMCValueDecoder.temperature),
             fanSpeedRPM: firstValue(sensor: "fan", keys: Self.fanSpeedKeys, decode: SMCValueDecoder.fanSpeed)
         )
+    }
+
+    /// Reads total system power (`PSTR`), averaged CPU/GPU die temperatures, and fan speed
+    /// on Apple Silicon Macs. Keys are discovered once per process lifetime.
+    public func readAppleSilicon() -> AppleSiliconSMCReadings {
+        lock.lock()
+        defer { lock.unlock() }
+        guard openIfNeeded() else { return .empty }
+        enumerateAppleSiliconKeysIfNeeded()
+
+        let systemPower = readValue(key: "PSTR", decode: SMCValueDecoder.powerWatts)
+
+        let cpuTemps = appleSiliconCPUKeys.compactMap { readValue(key: $0, decode: SMCValueDecoder.temperature) }
+        let gpuTemps = appleSiliconGPUKeys.compactMap { readValue(key: $0, decode: SMCValueDecoder.temperature) }
+        let fanSpeeds = appleSiliconFanKeys.compactMap { readValue(key: $0, decode: SMCValueDecoder.fanSpeed) }
+
+        let avgCPU = cpuTemps.isEmpty ? nil : cpuTemps.reduce(0, +) / Double(cpuTemps.count)
+        let avgGPU = gpuTemps.isEmpty ? nil : gpuTemps.reduce(0, +) / Double(gpuTemps.count)
+        let maxFan = fanSpeeds.max()
+
+        return AppleSiliconSMCReadings(
+            cpuTemperature: avgCPU,
+            gpuTemperature: avgGPU,
+            fanSpeedRPM: maxFan,
+            systemPowerWatts: systemPower
+        )
+    }
+
+    private func enumerateAppleSiliconKeysIfNeeded() {
+        guard !didEnumerateAppleSiliconKeys else { return }
+        didEnumerateAppleSiliconKeys = true
+
+        guard let rawCount = readValue(key: "#KEY", decode: { type, bytes in
+            SMCValueDecoder.decode(type: type, bytes: bytes)
+        }) else {
+            return
+        }
+        let keyCount = min(Int(rawCount), 2048)
+        guard keyCount > 0 else { return }
+
+        var cpuKeys: [String] = []
+        var gpuKeys: [String] = []
+        var fanKeys: [String] = []
+
+        for index in 0..<keyCount {
+            var input = SMCParamStruct()
+            input.data8 = Selector.getKeyFromIndex
+            input.data32 = UInt32(index)
+            guard let output = call(input), output.result == 0 else { continue }
+            let name = SMCValueDecoder.string(for: output.key)
+            guard name.count == 4 else { continue }
+
+            if name.hasPrefix("F") && name.hasSuffix("Ac") {
+                if readValue(key: name, decode: SMCValueDecoder.fanSpeed) != nil {
+                    fanKeys.append(name)
+                }
+                continue
+            }
+
+            let isTS = name.hasPrefix("Ts") && !name.hasSuffix("P")
+            let isCPU = name.hasPrefix("Tp") || name.hasPrefix("Te") || isTS
+            let isGPU = name.hasPrefix("Tg")
+            guard isCPU || isGPU else { continue }
+
+            if readValue(key: name, decode: SMCValueDecoder.temperature) != nil {
+                if isCPU {
+                    cpuKeys.append(name)
+                } else {
+                    gpuKeys.append(name)
+                }
+            }
+        }
+
+        appleSiliconCPUKeys = cpuKeys.sorted()
+        appleSiliconGPUKeys = gpuKeys.sorted()
+        appleSiliconFanKeys = fanKeys.sorted()
     }
 
     private func openIfNeeded() -> Bool {

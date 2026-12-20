@@ -143,8 +143,8 @@ public struct RootView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             VStack(spacing: 0) {
                 // Sidebar Brand Header (Clean Modern style with Blue-Rose badge)
-                HStack(spacing: 12) {
-                    MoraxMascotView(size: 38)
+                HStack(spacing: 10) {
+                    MoraxMascotView(size: 34)
                     
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
@@ -155,6 +155,7 @@ public struct RootView: View {
                             
                             Text("GARAGE")
                                 .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .fixedSize(horizontal: true, vertical: false)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
                                 .background(
@@ -180,7 +181,7 @@ public struct RootView: View {
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 12)
                 .padding(.top, 14)
                 .padding(.bottom, 12)
                 
@@ -198,6 +199,8 @@ public struct RootView: View {
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .tracking(1.43)
                                     .foregroundStyle(MoraxTheme.textSecondary.opacity(0.75))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.78)
                                     .padding(.horizontal, 14)
                                     .padding(.top, 4)
                                     .padding(.bottom, 2)
@@ -267,8 +270,8 @@ public struct RootView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             }
-            .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 300)
-            .frame(minWidth: 220)
+            .navigationSplitViewColumnWidth(min: 176, ideal: 215, max: 280)
+            .frame(minWidth: 176)
             .background(
                 ZStack {
                     VisualEffectBackdrop(
@@ -461,7 +464,7 @@ private struct CleanMyMacNavRow: View {
                 Text(item.displayName)
                     .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.78)
                     .foregroundStyle(isSelected ? MoraxTheme.textPrimary : (isHovered ? MoraxTheme.textPrimary : MoraxTheme.textSecondary))
                 
                 Spacer()

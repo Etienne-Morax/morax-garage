@@ -6691,6 +6691,16 @@
         }
       }
     },
+    "Décomposition canonique (Moniteur d'activité) :\n• Mémoire utilisée (RAM physique) : %@ / %@\n• Mémoire disponible (réutilisable) : %@\n• Mémoire compressée : %@\n• Fichiers en cache (inactive) : %@\n• Mémoire libre : %@\n• Swap utilisé : %@\n• Source : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canonical breakdown (Activity Monitor):\n• Memory used (physical RAM): %@ / %@\n• Available memory (reusable): %@\n• Compressed memory: %@\n• Cached files (inactive): %@\n• Free memory: %@\n• Swap used: %@\n• Source: %@"
+          }
+        }
+      }
+    },
     "Déconnecter" : {
       "localizations" : {
         "en" : {
@@ -9267,16 +9277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Never touched: code, branches, Claude conversations, original photos and videos, folders in use, caches of open apps and Claude app data."
-          }
-        }
-      }
-    },
-    "Jauge = pression mémoire réelle (kern.memorystatus_level) : %@.\nmacOS remplit la RAM de cache qu'il libère à la demande ; la pression mesure le vrai manque de mémoire.\nDécomposition canonique (Moniteur d'activité) :\n• Mémoire utilisée (RAM physique) : %@\n• Mémoire disponible (réutilisable) : %@\n• Mémoire compressée : %@\n• Fichiers en cache (inactive) : %@\n• Mémoire libre : %@\n• Swap utilisé : %@\n• Source : %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gauge = actual memory pressure (kern.memorystatus_level): %@.\nmacOS fills RAM with cache that it frees on demand; pressure measures real memory shortage.\nCanonical breakdown (Activity Monitor):\n• Memory used (physical RAM): %@\n• Available memory (reusable): %@\n• Compressed memory: %@\n• Cached files (inactive): %@\n• Free memory: %@\n• Swap used: %@\n• Source: %@"
           }
         }
       }

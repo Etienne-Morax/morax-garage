@@ -242,6 +242,7 @@ public struct MiniCockpitHUDView: View {
             : (gpuPct >= 85 ? Color(hex: "#DC2626") : (gpuPct >= 70 ? Color(hex: "#D97706") : Color(hex: "#0284C7")))
         
         let secText = store.currentSnapshot.gpuFreqMHz.map { "\(Int($0)) MHz" }
+            ?? (store.currentSnapshot.gpuPower > 0 ? String(format: "%.1f W", store.currentSnapshot.gpuPower) : nil)
             ?? (gpuPct >= 1 ? String(localized: "Actif") : String(localized: "Repos"))
         
         return MiniMetricTile(

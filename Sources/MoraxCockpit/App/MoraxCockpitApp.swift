@@ -25,7 +25,7 @@ struct MoraxCockpitApp: App {
 
         WindowGroup("Morax Garage", id: Self.mainWindowID) {
             RootView()
-                .frame(minWidth: 640, minHeight: 480)
+                .frame(minWidth: 500, minHeight: 420)
         }
         .defaultSize(width: 1080, height: 720)
         .windowResizability(.contentMinSize)

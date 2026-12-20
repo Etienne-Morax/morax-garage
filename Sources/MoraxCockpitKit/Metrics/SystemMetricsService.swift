@@ -117,6 +117,10 @@ public struct SystemSnapshot: Sendable {
     public let gpuPower: Double
     public let anePower: Double
     public let ramPower: Double
+    /// True when `gpuUsage` comes from a live hardware reading (macmon, IOReport, or IOAccelerator).
+    public let hasGpuUsage: Bool
+    /// True when power readings come from a live hardware source (macmon, AppleCLPC/IOReport, or SMC).
+    public let hasPowerMetrics: Bool
     
     public let cpuTemp: Double?
     public let gpuTemp: Double?
@@ -148,6 +152,8 @@ public struct SystemSnapshot: Sendable {
         gpuPower: Double = 0,
         anePower: Double = 0,
         ramPower: Double = 0,
+        hasGpuUsage: Bool? = nil,
+        hasPowerMetrics: Bool? = nil,
         cpuTemp: Double? = nil,
         gpuTemp: Double? = nil,
         fanSpeedRPM: Int? = nil,
@@ -195,6 +201,8 @@ public struct SystemSnapshot: Sendable {
         self.gpuPower = gpuPower
         self.anePower = anePower
         self.ramPower = ramPower
+        self.hasGpuUsage = hasGpuUsage ?? (self.isMacmonActive || gpuUsage > 0)
+        self.hasPowerMetrics = hasPowerMetrics ?? (self.isMacmonActive || systemPower > 0 || gpuPower > 0 || cpuPower > 0)
         self.cpuTemp = cpuTemp
         self.gpuTemp = gpuTemp
         self.fanSpeedRPM = fanSpeedRPM
@@ -400,6 +408,10 @@ public final class SystemMetricsService {
         guard !isRunning || monitoringTask == nil else { return }
         isRunning = true
         TelemetryLogger.lifecycle.info("SystemMetricsService monitoring started")
+
+        if hardwareProfile.usesMacmon {
+            AppleSiliconTelemetryReader.shared.resetBaseline()
+        }
         
         // Immediate synchronous native sample on start
         let immediateSample = self.sampleNativeMetrics(
@@ -493,13 +505,13 @@ public final class SystemMetricsService {
                         let failureStatus = Self.determineStatus(for: failureReason)
                         TelemetryLogger.telemetry.warning("macmon streaming failed (attempt \(consecutiveFailures)). Status: \(failureStatus.statusLabel). Backing off for \(delay)s.")
                         
-                        // Sample native fallback metrics during backoff interval
+                        // Sample native Apple Silicon metrics during backoff so GPU & power remain visible
                         let interval = await self.updateIntervalSeconds
+                        let useLiveNative = consecutiveFailures >= 3
                         var elapsed: Double = 0
                         while elapsed < delay && !Task.isCancelled {
-                            let snapshot = await self.sampleNativeMetrics(
-                                statusOverride: failureStatus,
-                                reason: "macmon retry in \(Int(delay - elapsed))s"
+                            let snapshot = await self.sampleAppleSiliconNativeMetrics(
+                                statusOverride: useLiveNative ? nil : failureStatus
                             )
                             await self.updateSnapshot(snapshot)
                             let sleepNs = UInt64(interval * 1_000_000_000)
@@ -509,11 +521,8 @@ public final class SystemMetricsService {
                     }
                 } else {
                     consecutiveFailures = 0
-                    let status = Self.determineStatus(for: .binaryNotFound)
-                    let snapshot = await self.sampleNativeMetrics(
-                        statusOverride: status,
-                        reason: "macmon binary not found in PATH"
-                    )
+                    // Without macmon, stream native Apple Silicon telemetry (IOReport + AppleCLPC + SMC + IOAccelerator).
+                    let snapshot = await self.sampleAppleSiliconNativeMetrics()
                     await self.updateSnapshot(snapshot)
                     let interval = await self.updateIntervalSeconds
                     let nanoseconds = UInt64(interval * 1_000_000_000)
@@ -543,6 +552,9 @@ public final class SystemMetricsService {
         heartbeatTask?.cancel()
         heartbeatTask = nil
         isRunning = false
+        if hardwareProfile.usesMacmon {
+            AppleSiliconTelemetryReader.shared.resetBaseline()
+        }
         TelemetryLogger.lifecycle.info("SystemMetricsService monitoring stopped")
         
         // Preserve last known values while reflecting paused status
@@ -562,6 +574,8 @@ public final class SystemMetricsService {
             gpuPower: currentSnapshot.gpuPower,
             anePower: currentSnapshot.anePower,
             ramPower: currentSnapshot.ramPower,
+            hasGpuUsage: currentSnapshot.hasGpuUsage,
+            hasPowerMetrics: currentSnapshot.hasPowerMetrics,
             cpuTemp: currentSnapshot.cpuTemp,
             gpuTemp: currentSnapshot.gpuTemp,
             fanSpeedRPM: currentSnapshot.fanSpeedRPM,
@@ -621,7 +635,8 @@ public final class SystemMetricsService {
             
             if let sample = try? self.decoder.decode(MacmonSample.self, from: data) {
                 sampleCount += 1
-                let snapshot = self.createSnapshot(from: sample)
+                let fallbackGpu = sample.resolvedGpuUsageRatio == nil ? NativeGpuSampler.sampleGpuUsage() : nil
+                let snapshot = self.createSnapshot(from: sample, nativeGpuFallback: fallbackGpu)
                 self.updateSnapshot(snapshot)
             } else {
                 corruptedCount += 1
@@ -680,8 +695,9 @@ public final class SystemMetricsService {
         let pCount = topology.performanceCores
         let eCount = topology.efficiencyCores
         
-        // 4. Native GPU Sampling via IOKit IOAccelerator
-        let nativeGpu = NativeGpuSampler.sampleGpuUsage() ?? 0.0
+        // 4. Native GPU Sampling via IOKit IOAccelerator / AGXAccelerator
+        let nativeGpuSample = NativeGpuSampler.sampleGpuUsage()
+        let nativeGpu = nativeGpuSample ?? 0.0
         
         let resolvedStatus = statusOverride ?? .fallback(reason: reason)
         let sensors = hardwareProfile.usesSMCSensors ? SMCSensorReader.shared.read() : .empty
@@ -702,10 +718,90 @@ public final class SystemMetricsService {
             gpuPower: 0.0,
             anePower: 0.0,
             ramPower: 0.0,
+            hasGpuUsage: nativeGpuSample != nil,
+            hasPowerMetrics: false,
             cpuTemp: sensors.cpuTemperature,
             gpuTemp: sensors.gpuTemperature,
             fanSpeedRPM: sensors.fanSpeedRPM,
             gpuFreqMHz: nil,
+            diskVolumes: diskVolumes,
+            uptimeSeconds: uptime
+        )
+    }
+
+    /// Samples native Apple Silicon telemetry (`IOReport` + `AppleCLPC` + `AppleSMC` +
+    /// `IOAccelerator`/`AGXAccelerator`) without requiring `macmon` or elevated privileges.
+    public func sampleAppleSiliconNativeMetrics(
+        statusOverride: TelemetryStatus? = nil
+    ) -> SystemSnapshot {
+        let diskVolumes = getDiskVolumes()
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let hostPort = mach_host_self()
+
+        let memoryMetrics = SystemMemoryCalculator.sampleCurrent(
+            pressure: MemoryPressureMonitor.shared.currentState
+        )
+
+        var cpuLoad = host_cpu_load_info()
+        var cpuCount = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        let cpuRes = withUnsafeMutablePointer(to: &cpuLoad) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(cpuCount)) {
+                host_statistics(hostPort, HOST_CPU_LOAD_INFO, $0, &cpuCount)
+            }
+        }
+
+        var cpuUsage = 0.0
+        if cpuRes == KERN_SUCCESS {
+            let currentTicks = NativeCpuTicks(
+                user: cpuLoad.cpu_ticks.0,
+                system: cpuLoad.cpu_ticks.1,
+                idle: cpuLoad.cpu_ticks.2,
+                nice: cpuLoad.cpu_ticks.3
+            )
+            if let prev = previousCpuTicks {
+                cpuUsage = NativeCpuCalculator.calculateUsage(previous: prev, current: currentTicks)
+            } else {
+                cpuUsage = 0.12
+            }
+            previousCpuTicks = currentTicks
+        }
+
+        let topology = CPUTopology.current()
+        let smc = SMCSensorReader.shared.readAppleSilicon()
+        let iorSample = AppleSiliconTelemetryReader.shared.sample(smcSystemPower: smc.systemPowerWatts)
+        let nativeGpu = NativeGpuSampler.sampleGpuUsage()
+
+        let resolvedGpuUsage = iorSample?.gpuUsage ?? nativeGpu ?? 0.0
+        let hasGpu = iorSample?.gpuUsage != nil || nativeGpu != nil
+        let resolvedSystemPower = max(smc.systemPowerWatts ?? 0.0, iorSample?.systemPower ?? 0.0)
+        let hasPower = (iorSample?.hasPower ?? false) || (smc.systemPowerWatts != nil)
+
+        let resolvedStatus: TelemetryStatus = statusOverride ?? (
+            (hasGpu || hasPower) ? .live(source: "Apple Silicon") : .fallback(reason: "Darwin native monitor")
+        )
+
+        return SystemSnapshot(
+            timestamp: Date(),
+            status: resolvedStatus,
+            isMacmonActive: false,
+            cpuUsage: cpuUsage,
+            gpuUsage: min(1.0, max(0.0, resolvedGpuUsage)),
+            eCpuUsage: cpuUsage,
+            pCpuUsage: cpuUsage,
+            eCoreCount: topology.efficiencyCores,
+            pCoreCount: topology.performanceCores,
+            memory: memoryMetrics,
+            systemPower: resolvedSystemPower,
+            cpuPower: iorSample?.cpuPower ?? 0.0,
+            gpuPower: iorSample?.gpuPower ?? 0.0,
+            anePower: iorSample?.anePower ?? 0.0,
+            ramPower: iorSample?.ramPower ?? 0.0,
+            hasGpuUsage: hasGpu,
+            hasPowerMetrics: hasPower,
+            cpuTemp: smc.cpuTemperature,
+            gpuTemp: smc.gpuTemperature,
+            fanSpeedRPM: smc.fanSpeedRPM,
+            gpuFreqMHz: iorSample?.gpuFreqMHz,
             diskVolumes: diskVolumes,
             uptimeSeconds: uptime
         )
@@ -719,21 +815,21 @@ public final class SystemMetricsService {
     /// les règles produit et les catégories du Moniteur d'activité Apple (App, Résidente, Compressée,
     /// Cache/Inactive, Disponible), Morax Garage associe l'échantillonnage canonique `SystemMemoryCalculator`
     /// à la télémétrie matérielle de macmon.
-    public func createSnapshot(from sample: MacmonSample) -> SystemSnapshot {
+    public func createSnapshot(from sample: MacmonSample, nativeGpuFallback: Double? = nil) -> SystemSnapshot {
         let diskVolumes = getDiskVolumes()
         let uptime = ProcessInfo.processInfo.systemUptime
         
-        let cpuUsage = sample.cpu_usage_pct ?? 0.0 // fraction 0.0...1.0
-        let eCoreUsage = sample.ecpu_cores?.compactMap { $0.active_ratio }.reduce(0.0, +) ?? 0.0
-        let eCount = sample.ecpu_cores?.count ?? 0
-        let avgECpu = eCount > 0 ? (eCoreUsage / Double(eCount)) : 0.0
-        
-        let pCoreUsage = sample.pcpu_cores?.compactMap { $0.active_ratio }.reduce(0.0, +) ?? 0.0
-        let pCount = sample.pcpu_cores?.count ?? 0
-        let avgPCpu = pCount > 0 ? (pCoreUsage / Double(pCount)) : 0.0
+        let cpuUsage = sample.resolvedCpuUsageRatio ?? 0.0 // fraction 0.0...1.0
+        let clusters = sample.resolvedClusterMetrics
+        let avgECpu = clusters.eUsage
+        let eCount = clusters.eCount
+        let avgPCpu = clusters.pUsage
+        let pCount = clusters.pCount
         
         let fanRpm = sample.fans?.compactMap { $0.rpm }.max()
-        let resolvedGpuUsage = sample.resolvedGpuUsageRatio ?? 0.0
+        let resolvedGpuUsage = sample.resolvedGpuUsageRatio ?? nativeGpuFallback ?? 0.0
+        let resolvedGpuFreq = sample.resolvedGpuFreqMHz
+        let resolvedSystemPower = sample.resolvedSystemPower
         
         // Canonical memory breakdown via SystemMemoryCalculator & sample
         let canonicalMemory: SystemMemoryMetrics = {
@@ -780,15 +876,17 @@ public final class SystemMetricsService {
             eCoreCount: eCount,
             pCoreCount: pCount,
             memory: canonicalMemory,
-            systemPower: sample.sys_power ?? sample.all_power ?? 0.0,
+            systemPower: resolvedSystemPower,
             cpuPower: sample.cpu_power ?? 0.0,
             gpuPower: sample.gpu_power ?? 0.0,
             anePower: sample.ane_power ?? 0.0,
             ramPower: sample.ram_power ?? 0.0,
+            hasGpuUsage: true,
+            hasPowerMetrics: true,
             cpuTemp: sample.temp?.cpu_temp_avg,
             gpuTemp: sample.temp?.gpu_temp_avg,
             fanSpeedRPM: fanRpm,
-            gpuFreqMHz: sample.gpu_freq_mhz,
+            gpuFreqMHz: resolvedGpuFreq,
             diskVolumes: diskVolumes,
             uptimeSeconds: uptime
         )

@@ -4,16 +4,19 @@ import MoraxCockpitKit
 struct DiagnosticAttentionCard: View {
     @State private var diagnostics = DiagnosticService.shared
     @State private var expandedFindingIDs: Set<String> = []
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: scaleMetrics.scaled(12, min: 8)) {
             HStack {
                 Label(diagnostics.findings.isEmpty ? String(localized: "Diagnostic système") : String(localized: "Points d'attention"),
                       systemImage: diagnostics.findings.isEmpty ? "checkmark.shield" : "exclamationmark.shield")
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(14, min: 11.5), weight: .bold, design: .rounded))
                     .foregroundStyle(diagnostics.findings.isEmpty ? MoraxTheme.successGreen : MoraxTheme.warningAmber)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 
-                Spacer()
+                Spacer(minLength: 6)
                 
                 if !diagnostics.findings.isEmpty {
                     Button("Tout masquer") {
@@ -22,7 +25,9 @@ struct DiagnosticAttentionCard: View {
                         }
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(MoraxTheme.textSecondary)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -32,13 +37,15 @@ struct DiagnosticAttentionCard: View {
                 }
                 
                 Text(statusText)
-                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .semibold, design: .monospaced))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(MoraxTheme.textSecondary)
             }
 
             if diagnostics.findings.isEmpty {
                 Text(diagnostics.historyAvailable ? String(localized: "Aucune anomalie détectée : tout fonctionne normalement.") : String(localized: "Observation en cours : données historiques insuffisantes pour établir un diagnostic."))
-                    .font(.system(size: 12))
+                    .font(.system(size: scaleMetrics.fontSize(12, min: 10.5)))
                     .foregroundStyle(MoraxTheme.textSecondary)
             } else {
                 ForEach(diagnostics.findings) { finding in
@@ -46,7 +53,7 @@ struct DiagnosticAttentionCard: View {
                 }
             }
         }
-        .padding(14)
+        .padding(scaleMetrics.cardPadding)
         .background(MoraxTheme.surfaceSubtle.opacity(0.72))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(MoraxTheme.border.opacity(0.8), lineWidth: 1))
         .clipShape(.rect(cornerRadius: 12))

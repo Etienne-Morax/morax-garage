@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<a id="107"></a>
+## [1.0.7] - 2026-12-20
+
+### Fixed
+- **Télémétrie GPU et puissance native sur Apple Silicon (M1 à M6, dont M5 / M5 Pro / M5 Max)** : l'application ne masque plus les jauges **Charge GPU (%)** et **Puissance (W / GPU W)** derrière « macmon requis » lorsqu'aucun binaire `macmon` n'est installé ou lorsqu'une ancienne version de `macmon` plante sur M5.
+- Lecture directe sans `sudo` via `IOReport` et les compteurs `AppleCLPC` (contournant le gel d'`Energy Model` sur macOS 27), complétée par la puissance système (`PSTR`), les températures et les ventilateurs lus dans `AppleSMC`.
+- Compatibilité `macmon` 0.10–0.12+ pour M5 (`cpu_tiers`, `cpu_scaled_ratio`, `cpu_active_ratio`, `chip_power`, `gpu_frequency_mhz`) et repli natif GPU lorsqu'un échantillon `macmon` omet le taux GPU.
+- Correction de `NativeGpuSampler` (1,0 % lu en `Double`/`NSNumber` n'est plus interprété comme 100 %), ajout des clés de repli `Renderer Utilization %` / `Tiler Utilization %` et de la classe `AGXAccelerator` pour `NativeGpuSampler` et `GpuProcessSampler`.
+
+### Improved
+- Mise à l'échelle dynamique du tableau de bord sur les fenêtres étroites et intermédiaires (`DashboardScaleMetrics`), permettant une fenêtre plus compacte sans débordement.
+- Le Mini Cockpit affiche désormais la puissance GPU en watts lorsque la fréquence n'est pas disponible.
+
 <a id="106"></a>
 ## [1.0.6] - 2026-12-15
 

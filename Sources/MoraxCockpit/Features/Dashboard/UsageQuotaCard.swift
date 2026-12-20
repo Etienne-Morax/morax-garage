@@ -4,23 +4,24 @@ import MoraxCockpitKit
 struct UsageQuotaCard: View {
     @State private var service = UsageQuotaService.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     var body: some View {
         let snapshot = service.cachedSnapshot
         let now = service.currentDate
         let offline = isOffline
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: scaleMetrics.scaled(12, min: 8)) {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Consommation")
-                        .font(.caption2.weight(.semibold))
+                        .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .semibold))
                         .foregroundStyle(MoraxTheme.textMuted)
                         .textCase(.uppercase)
                     Text("Forfaits")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(.system(size: scaleMetrics.fontSize(13, min: 11), weight: .bold, design: .rounded))
                         .foregroundStyle(MoraxTheme.textPrimary)
                 }
-                Spacer()
+                Spacer(minLength: 6)
                 statusChip
             }
 
@@ -31,7 +32,7 @@ struct UsageQuotaCard: View {
             } ?? []
 
             if let snapshot, !displayedGauges.isEmpty {
-                BalancedGrid(minItemWidth: 180, spacing: 10) {
+                BalancedGrid(minItemWidth: scaleMetrics.quotaCardMinWidth, spacing: scaleMetrics.scaled(10, min: 6)) {
                     ForEach(displayedGauges) { gauge in
                         QuotaGaugeCard(gauge: gauge, snapshot: snapshot, now: now, offline: offline, reduceMotion: reduceMotion)
                     }
@@ -44,7 +45,7 @@ struct UsageQuotaCard: View {
                 EmptyUsageCard(text: String(localized: "Aucun forfait n’expose de quota vérifié pour l’instant. Rien n’est estimé à partir des tokens : une jauge sans relevé serait une invention."))
             }
         }
-        .padding(12)
+        .padding(scaleMetrics.scaled(12, min: 8))
         .background(MoraxTheme.surface, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(MoraxTheme.border, lineWidth: 1))
     }
@@ -59,7 +60,11 @@ struct UsageQuotaCard: View {
         case .unreachable: label = String(localized: "Injoignable"); color = MoraxTheme.warningAmber
         case .disabled: label = String(localized: "Désactivé"); color = MoraxTheme.textMuted
         }
-        return Text(label).font(.caption2.weight(.semibold)).foregroundStyle(color)
+        return Text(label)
+            .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .semibold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 4)
             .background(color.opacity(0.12), in: Capsule())
     }
@@ -77,6 +82,7 @@ private struct QuotaGaugeCard: View {
     let now: Date
     let offline: Bool
     let reduceMotion: Bool
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     private var displayTitle: String {
         let p = gauge.provider.lowercased()
@@ -89,25 +95,31 @@ private struct QuotaGaugeCard: View {
 
     var body: some View {
         let localStale = gauge.isLocallyStale(snapshot: snapshot, at: now)
-        VStack(spacing: 6) {
+        VStack(spacing: scaleMetrics.scaled(6, min: 4)) {
             // 1. Header: Name & Plan Type
             VStack(spacing: 1.5) {
                 Text(displayTitle)
-                    .font(.system(size: 11.5, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(11.5, min: 9.5), weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.72)
                     .help(gauge.label)
                 Text(gauge.planType?.uppercased() ?? "")
-                    .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: scaleMetrics.fontSize(8.5, min: 7), weight: .semibold, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .frame(minHeight: 10)
             }
             .frame(maxWidth: .infinity, alignment: .center)
 
             // 2. Dual Concentric Circular Gauge
-            UsageQuotaGauge(gauge: gauge, reduceMotion: reduceMotion)
+            UsageQuotaGauge(
+                gauge: gauge,
+                reduceMotion: reduceMotion,
+                width: scaleMetrics.quotaGaugeWidth,
+                height: scaleMetrics.quotaGaugeHeight
+            )
 
             // 3. Windows List (All horizons in duration order: short first, then long)
             VStack(spacing: 2.5) {
@@ -125,13 +137,14 @@ private struct QuotaGaugeCard: View {
 
             // 4. Footer: Observed Date / Stale Warning
             Text(footerBaseLabel + (localStale || gauge.stale ? String(localized: " — relevé périmé") : ""))
-                .font(.system(size: 8, design: .monospaced))
+                .font(.system(size: scaleMetrics.fontSize(8, min: 6.8), design: .monospaced))
                 .foregroundStyle(localStale || gauge.stale ? MoraxTheme.warningAmber : MoraxTheme.textMuted)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+                .minimumScaleFactor(0.8)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 8)
+        .padding(.horizontal, scaleMetrics.scaled(7, min: 5))
+        .padding(.vertical, scaleMetrics.scaled(8, min: 6))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(MoraxTheme.surfaceSubtle)
         .overlay(alignment: .top) {
@@ -164,6 +177,7 @@ private struct QuotaWindowRow: View {
     let isLead: Bool
     let snapshotStale: Bool
     let now: Date
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     var body: some View {
         let tone = toneColor(window.tone)
@@ -174,33 +188,39 @@ private struct QuotaWindowRow: View {
             // Row 1: Label (e.g. 5H / WEEK) + Percentage (e.g. 25 %)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(window.displayShortLabel)
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .bold, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
 
                 Spacer(minLength: 4)
 
                 Text("\(Int(window.usedPercent.rounded())) %")
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .bold, design: .monospaced))
                     .monospacedDigit()
                     .foregroundStyle(tone)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
             }
 
             // Row 2: In label (e.g. in 4 h) + Absolute Date (e.g. 30 août, 18:00)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(resetIn)
-                    .font(.system(size: 8, weight: .regular))
+                    .font(.system(size: scaleMetrics.fontSize(8, min: 6.8), weight: .regular))
                     .foregroundStyle(MoraxTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.72)
 
                 Spacer(minLength: 4)
 
                 Text(resetAt)
-                    .font(.system(size: 8, weight: .regular, design: .monospaced))
+                    .font(.system(size: scaleMetrics.fontSize(8, min: 6.8), weight: .regular, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textDisabled)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.72)
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, scaleMetrics.scaled(6, min: 4))
         .padding(.vertical, 2.5)
         .frame(maxWidth: .infinity)
         .background(MoraxTheme.surface)
@@ -215,6 +235,8 @@ private struct QuotaWindowRow: View {
 private struct UsageQuotaGauge: View {
     let gauge: ProviderQuotaGauge
     let reduceMotion: Bool
+    var width: CGFloat = 120
+    var height: CGFloat = 98
 
     var body: some View {
         GeometryReader { proxy in
@@ -242,7 +264,7 @@ private struct UsageQuotaGauge: View {
             .scaleEffect(scale)
             .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
         }
-        .frame(width: 120, height: 98)
+        .frame(width: width, height: height)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: gauge.outer.usedPercent)
     }
 

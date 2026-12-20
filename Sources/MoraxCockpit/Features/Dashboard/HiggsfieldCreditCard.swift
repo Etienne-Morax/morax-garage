@@ -9,6 +9,7 @@ public struct HiggsfieldCreditCard: View {
     private var settings = AppSettings.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     @State private var workspaceInput: String = ""
     @State private var isApplyingWorkspace = false
@@ -22,15 +23,28 @@ public struct HiggsfieldCreditCard: View {
     private var isDarkMode: Bool {
         colorScheme == .dark
     }
+
+    private var isCompactLayout: Bool {
+        scaleMetrics.useCompactCreditCardLayout
+    }
+
+    private var activeRingWidth: CGFloat {
+        isCompactLayout ? scaleMetrics.compactCreditDialRingWidth : scaleMetrics.creditDialRingWidth
+    }
+
+    private var activeRingHeight: CGFloat {
+        isCompactLayout ? scaleMetrics.compactCreditDialRingHeight : scaleMetrics.creditDialRingHeight
+    }
     
     public var body: some View {
         let state = service.state
         let snapshot = service.cachedSnapshot
         let renewal = HiggsfieldRenewal(storedDay: settings.higgsfieldRenewalDay, now: service.currentDate)
+        let iconSize = isCompactLayout ? scaleMetrics.scaled(22, min: 18) : scaleMetrics.scaled(28, min: 22)
         
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: isCompactLayout ? scaleMetrics.scaled(8, min: 6) : scaleMetrics.scaled(12, min: 8)) {
             // Header Row
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: isCompactLayout ? 5 : scaleMetrics.scaled(10, min: 6)) {
                 ZStack {
                     Circle()
                         .fill(
@@ -42,50 +56,47 @@ public struct HiggsfieldCreditCard: View {
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .frame(width: 28, height: 28)
+                        .frame(width: iconSize, height: iconSize)
                     
                     Image(systemName: "sparkles")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(10.5, min: 8.5) : scaleMetrics.fontSize(13, min: 10), weight: .bold))
                         .foregroundStyle(MoraxTheme.cleanPurple)
                 }
                 
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Text("HIGGSFIELD AI")
-                        .font(.system(size: 12.5, weight: .black, design: .rounded))
+                        .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(11, min: 9) : scaleMetrics.fontSize(12.5, min: 10), weight: .black, design: .rounded))
                         .foregroundStyle(MoraxTheme.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .truncationMode(.tail)
+                        .layoutPriority(1)
 
-                    Text("CRÉDITS")
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
-                        .background(
-                            isDarkMode
-                            ? Color(hex: "#A855F7").opacity(0.18)
-                            : MoraxTheme.cleanPurple.opacity(0.14)
-                        )
-                        .foregroundStyle(MoraxTheme.cleanPurple)
-                        .clipShape(.rect(cornerRadius: 3.5))
+                    if !isCompactLayout {
+                        ViewThatFits(in: .horizontal) {
+                            creditsTag
+                            Color.clear.frame(width: 0, height: 0)
+                        }
+                    }
                 }
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 // Status Badge / Connection Button
                 if case .unauthenticated = state {
                     Button(action: {
                         launchOneClickLogin()
                     }) {
-                        HStack(spacing: 4) {
+                        HStack(spacing: isCompactLayout ? 3 : 4) {
                             Image(systemName: "person.badge.key.fill")
-                                .font(.system(size: 8.5))
+                                .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(7.5, min: 6.8) : scaleMetrics.fontSize(8.5, min: 7.5)))
                             Text("Connexion")
-                                .font(.system(size: 8.5, weight: .bold))
+                                .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(7.5, min: 6.8) : scaleMetrics.fontSize(8.5, min: 7.5), weight: .bold))
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3.5)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, isCompactLayout ? 5 : scaleMetrics.scaled(7, min: 5.5))
+                        .padding(.vertical, isCompactLayout ? 2.5 : 3.5)
                         .background(
                             LinearGradient(
                                 colors: [Color(hex: "#8B5CF6"), Color(hex: "#A855F7")],
@@ -97,9 +108,11 @@ public struct HiggsfieldCreditCard: View {
                         .clipShape(.capsule)
                     }
                     .buttonStyle(.plain)
+                    .layoutPriority(2)
                     .help("Lancer la connexion OAuth dans le navigateur via le CLI")
                 } else {
                     statusBadge(for: state)
+                        .layoutPriority(2)
                 }
                 
                 // Manual Refresh Button
@@ -109,11 +122,11 @@ public struct HiggsfieldCreditCard: View {
                     }
                 }) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(9, min: 8) : scaleMetrics.fontSize(10.5, min: 9), weight: .bold))
                         .foregroundStyle(MoraxTheme.textSecondary)
                         .rotationEffect(.degrees(service.isRefreshing ? 360 : 0))
                         .animation(service.isRefreshing ? .linear(duration: 0.6).repeatForever(autoreverses: false) : .default, value: service.isRefreshing)
-                        .padding(5)
+                        .padding(isCompactLayout ? 3.5 : (scaleMetrics.isCompact ? 4 : 5))
                         .background(MoraxTheme.surfaceSubtle)
                         .clipShape(Circle())
                         .overlay(Circle().stroke(MoraxTheme.border.opacity(0.8), lineWidth: 0.75))
@@ -124,56 +137,17 @@ public struct HiggsfieldCreditCard: View {
             }
             
             // Content Body
-            HStack(alignment: .center, spacing: 10) {
-                // Left: Credit Visual Dial Pod
-                creditDialPod(snapshot: snapshot, state: state)
-                    .frame(width: 112)
-                
-                // Right: icon rows, the labels live in the tooltips and the accessibility label.
-                VStack(alignment: .leading, spacing: 8) {
-                    metadataRow(
-                        icon: "creditcard",
-                        value: (snapshot?.formattedCredits).map { String(localized: "\($0) crédits") } ?? "—",
-                        accent: snapshot?.formattedCredits == nil
-                            ? MoraxTheme.textMuted
-                            : (snapshot?.isStale == true ? MoraxTheme.warningAmber : MoraxTheme.textPrimary)
-                    )
-                    .help("Solde restant")
-
-                    if let renewal {
-                        metadataRow(
-                            icon: "calendar",
-                            value: renewal.dateLabel,
-                            detail: renewal.countdownLabel,
-                            accent: renewalAccent(for: renewal.urgency),
-                            detailAccent: renewal.urgency == .distant ? MoraxTheme.textMuted : MoraxTheme.warningAmber
-                        )
-                        .help("Renouvellement de l'abonnement, à régler dans Réglages › Higgsfield.ai")
-
-                        metadataRow(
-                            icon: "arrow.clockwise",
-                            value: renewal.monthlyResetDateLabel,
-                            detail: renewal.monthlyResetCountdownLabel,
-                            accent: MoraxTheme.textPrimary
-                        )
-                        .help("Recharge mensuelle des crédits, le même jour du mois que le renouvellement")
-                    }
-
-                    // Temporary Action Feedback (e.g. "Connexion lancée !")
-                    if let feedback = actionFeedbackMessage {
-                        HStack(spacing: 5) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 9))
-                                .foregroundStyle(MoraxTheme.successGreen)
-                            Text(feedback)
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundStyle(MoraxTheme.successGreen)
-                        }
-                        .padding(.vertical, 1)
-                        .transition(.opacity)
-                    }
+            if isCompactLayout {
+                VStack(alignment: .center, spacing: scaleMetrics.scaled(8, min: 6)) {
+                    creditDialPod(snapshot: snapshot, state: state)
+                    metadataColumn(snapshot: snapshot, renewal: renewal)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(alignment: .center, spacing: scaleMetrics.scaled(10, min: 7)) {
+                    creditDialPod(snapshot: snapshot, state: state)
+                        .frame(width: scaleMetrics.creditDialPodWidth)
+                    metadataColumn(snapshot: snapshot, renewal: renewal)
+                }
             }
             
             // Contextual workspace configuration when required
@@ -181,7 +155,7 @@ public struct HiggsfieldCreditCard: View {
                 workspaceControlSection(for: state)
             }
         }
-        .padding(14)
+        .padding(isCompactLayout ? scaleMetrics.scaled(10, min: 8) : scaleMetrics.cardPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(MoraxTheme.surface)
         .clipShape(.rect(cornerRadius: 12))
@@ -193,6 +167,53 @@ public struct HiggsfieldCreditCard: View {
         .accessibilityLabel(accessibilityLabel(for: state, snapshot: snapshot, renewal: renewal))
     }
 
+    @ViewBuilder
+    private func metadataColumn(snapshot: HiggsfieldCreditSnapshot?, renewal: HiggsfieldRenewal?) -> some View {
+        VStack(alignment: .leading, spacing: isCompactLayout ? scaleMetrics.scaled(5, min: 4) : scaleMetrics.scaled(8, min: 5)) {
+            metadataRow(
+                icon: "creditcard",
+                value: (snapshot?.formattedCredits).map { String(localized: "\($0) crédits") } ?? "—",
+                accent: snapshot?.formattedCredits == nil
+                    ? MoraxTheme.textMuted
+                    : (snapshot?.isStale == true ? MoraxTheme.warningAmber : MoraxTheme.textPrimary)
+            )
+            .help("Solde restant")
+
+            if let renewal {
+                metadataRow(
+                    icon: "calendar",
+                    value: renewal.dateLabel,
+                    detail: renewal.countdownLabel,
+                    accent: renewalAccent(for: renewal.urgency),
+                    detailAccent: renewal.urgency == .distant ? MoraxTheme.textMuted : MoraxTheme.warningAmber
+                )
+                .help("Renouvellement de l'abonnement, à régler dans Réglages › Higgsfield.ai")
+
+                metadataRow(
+                    icon: "arrow.clockwise",
+                    value: renewal.monthlyResetDateLabel,
+                    detail: renewal.monthlyResetCountdownLabel,
+                    accent: MoraxTheme.textPrimary
+                )
+                .help("Recharge mensuelle des crédits, le même jour du mois que le renouvellement")
+            }
+
+            if let feedback = actionFeedbackMessage {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(MoraxTheme.successGreen)
+                    Text(feedback)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(MoraxTheme.successGreen)
+                }
+                .padding(.vertical, 1)
+                .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func renewalAccent(for urgency: HiggsfieldRenewal.Urgency) -> Color {
         switch urgency {
         case .distant: return MoraxTheme.textPrimary
@@ -200,12 +221,29 @@ public struct HiggsfieldCreditCard: View {
         }
     }
     
+    private var creditsTag: some View {
+        Text("CRÉDITS")
+            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(
+                isDarkMode
+                ? Color(hex: "#A855F7").opacity(0.18)
+                : MoraxTheme.cleanPurple.opacity(0.14)
+            )
+            .foregroundStyle(MoraxTheme.cleanPurple)
+            .clipShape(.rect(cornerRadius: 3.5))
+    }
+
     // MARK: - Credit Dial Pod
     @ViewBuilder
     private func creditDialPod(snapshot: HiggsfieldCreditSnapshot?, state: HiggsfieldCreditState) -> some View {
         let hasValue = snapshot?.credits != nil
         let creditsString = snapshot?.formattedCredits ?? "—"
         let isStale = snapshot?.isStale ?? false
+        let strokeWidth = max(3.6, (isCompactLayout ? 4.4 : 5.0) * scaleMetrics.scale)
         
         VStack(spacing: 4) {
             ZStack {
@@ -213,7 +251,7 @@ public struct HiggsfieldCreditCard: View {
                 CleanArcRingShape(startAngle: 140, sweepAngle: 260)
                     .stroke(
                         isDarkMode ? Color.white.opacity(0.08) : Color.black.opacity(0.10),
-                        style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                        style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                     )
                 
                 // Active Glowing Arc if data is live/stale
@@ -227,28 +265,30 @@ public struct HiggsfieldCreditCard: View {
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                            style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                         )
                 }
                 
                 // Central Digital Readout
                 VStack(spacing: 1) {
                     Text(creditsString)
-                        .font(.system(size: 18, weight: .black, design: .rounded))
+                        .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(15.5, min: 12) : scaleMetrics.fontSize(18, min: 13), weight: .black, design: .rounded))
                         .foregroundStyle(hasValue ? MoraxTheme.textPrimary : MoraxTheme.textMuted)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .frame(maxWidth: 60)
+                        .frame(maxWidth: activeRingWidth * 0.74)
                     
                     Text("CRÉDITS")
-                        .font(.system(size: 7.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(7, min: 6) : scaleMetrics.fontSize(7.5, min: 6.5), weight: .bold, design: .monospaced))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .foregroundStyle(hasValue ? (isStale ? MoraxTheme.warningAmber : (isDarkMode ? Color(hex: "#C084FC") : Color(hex: "#7E22CE"))) : MoraxTheme.textMuted)
                 }
             }
-            .frame(width: 80, height: 70)
+            .frame(width: activeRingWidth, height: activeRingHeight)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, isCompactLayout ? 5 : 4)
         .frame(maxWidth: .infinity)
         .background(MoraxTheme.surfaceSubtle.opacity(0.5))
         .clipShape(.rect(cornerRadius: 9))
@@ -266,26 +306,27 @@ public struct HiggsfieldCreditCard: View {
         accent: Color,
         detailAccent: Color = MoraxTheme.textMuted
     ) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: scaleMetrics.scaled(7, min: 4)) {
             Image(systemName: icon)
-                .font(.system(size: 10.5))
+                .font(.system(size: scaleMetrics.fontSize(10.5, min: 8.5)))
                 .foregroundStyle(MoraxTheme.textMuted)
-                .frame(width: 15)
+                .frame(width: scaleMetrics.scaled(15, min: 12))
 
             Text(value)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .semibold, design: .monospaced))
                 .foregroundStyle(accent)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.72)
                 .layoutPriority(1)
 
             if let detail {
-                Spacer(minLength: 6)
+                Spacer(minLength: 4)
                 Text(detail)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8), weight: .medium))
                     .foregroundStyle(detailAccent)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.72)
+                    .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
@@ -449,17 +490,19 @@ public struct HiggsfieldCreditCard: View {
             }
         }()
         
-        return HStack(spacing: 4) {
+        return HStack(spacing: isCompactLayout ? 3 : 4) {
             Circle()
                 .fill(color)
-                .frame(width: 5.5, height: 5.5)
+                .frame(width: isCompactLayout ? 4.5 : 5.5, height: isCompactLayout ? 4.5 : 5.5)
             
             Text(label.uppercased())
-                .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                .font(.system(size: isCompactLayout ? scaleMetrics.fontSize(7.5, min: 6.8) : scaleMetrics.fontSize(8.5, min: 7.5), weight: .bold, design: .monospaced))
                 .foregroundStyle(color)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .fixedSize(horizontal: true, vertical: false)
+        .padding(.horizontal, isCompactLayout ? 5 : scaleMetrics.scaled(7, min: 5.5))
+        .padding(.vertical, isCompactLayout ? 2.5 : 3)
         .background(color.opacity(0.12))
         .clipShape(.capsule)
         .overlay(

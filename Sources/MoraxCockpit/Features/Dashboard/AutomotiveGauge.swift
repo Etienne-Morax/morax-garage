@@ -152,13 +152,14 @@ public struct AutomotiveGauge: View {
     public var body: some View {
         GeometryReader { geometry in
             let size = min(geometry.size.width, geometry.size.height)
+            let s = max(0.45, size / 150.0)
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-            let radius = max(24, size / 2 - 8)
-            let trackLineWidth: CGFloat = max(5, radius * 0.11)
+            let radius = 63.0 * s
+            let trackLineWidth: CGFloat = max(3.5, 7.0 * s)
             
             ZStack {
                 // 1. CleanMyMac Glass Dial Face Background
-                CleanDialFaceDisc(radius: radius)
+                CleanDialFaceDisc(radius: radius, scale: s)
                 
                 // 2. Translucent Base Track (260° sweep)
                 GaugeArcShape(
@@ -182,11 +183,11 @@ public struct AutomotiveGauge: View {
                         startAngle: zoneStartAngle,
                         sweepAngle: zoneSweep,
                         center: center,
-                        radius: radius + trackLineWidth / 2 + 2.5
+                        radius: radius + trackLineWidth / 2 + 2.2 * s
                     )
                     .stroke(
                         Color(hex: zone.colorHex).opacity(0.6),
-                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                        style: StrokeStyle(lineWidth: max(1.0, 1.5 * s), lineCap: .round)
                     )
                 }
                 
@@ -201,9 +202,9 @@ public struct AutomotiveGauge: View {
                     )
                     .stroke(
                         gradientPalette.first?.opacity(0.5) ?? currentAccentColor.opacity(0.5),
-                        style: StrokeStyle(lineWidth: trackLineWidth + 4, lineCap: .round)
+                        style: StrokeStyle(lineWidth: trackLineWidth + 3.5 * s, lineCap: .round)
                     )
-                    .blur(radius: 4)
+                    .blur(radius: 3.5 * s)
                     .animation(arcAnimation, value: arcAnimationKey)
                     
                     // Main Gradient Arc
@@ -231,8 +232,8 @@ public struct AutomotiveGauge: View {
                     
                     Circle()
                         .fill(colorScheme == .dark ? Color.white : (gradientPalette.last ?? currentAccentColor))
-                        .frame(width: max(4, trackLineWidth * 0.7), height: max(4, trackLineWidth * 0.7))
-                        .shadow(color: gradientPalette.last ?? currentAccentColor, radius: 4)
+                        .frame(width: max(3.5, trackLineWidth * 0.72), height: max(3.5, trackLineWidth * 0.72))
+                        .shadow(color: gradientPalette.last ?? currentAccentColor, radius: 3.5 * s)
                         .position(x: tipX, y: tipY)
                         .animation(arcAnimation, value: arcAnimationKey)
                 }
@@ -243,7 +244,9 @@ public struct AutomotiveGauge: View {
                     config: config,
                     center: center,
                     radius: radius,
-                    trackLineWidth: trackLineWidth
+                    trackLineWidth: trackLineWidth,
+                    scale: s,
+                    showLabels: size >= 70
                 )
                 
                 // 6. Central Clean HUD Digital Readout
@@ -254,7 +257,8 @@ public struct AutomotiveGauge: View {
                     subtitle: subtitle,
                     statusText: statusBadge ?? zoneStatus.rawValue,
                     accentColor: gradientPalette.first ?? currentAccentColor,
-                    radius: radius,
+                    scale: s,
+                    showIcon: size >= 68,
                     center: center
                 )
             }
@@ -270,6 +274,7 @@ public struct AutomotiveGauge: View {
 
 private struct CleanDialFaceDisc: View {
     let radius: CGFloat
+    let scale: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
@@ -285,9 +290,9 @@ private struct CleanDialFaceDisc: View {
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 1.2
+                    lineWidth: max(0.8, 1.2 * scale)
                 )
-                .frame(width: radius * 2 + 10, height: radius * 2 + 10)
+                .frame(width: radius * 2 + 10 * scale, height: radius * 2 + 10 * scale)
             
             // Translucent Frosted Glass Face
             Circle()
@@ -301,12 +306,12 @@ private struct CleanDialFaceDisc: View {
                         endRadius: radius
                     )
                 )
-                .frame(width: radius * 2 + 8, height: radius * 2 + 8)
+                .frame(width: radius * 2 + 8 * scale, height: radius * 2 + 8 * scale)
                 .shadow(
                     color: isDark ? Color.black.opacity(0.35) : Color.black.opacity(0.05),
-                    radius: 5,
+                    radius: max(2, 5 * scale),
                     x: 0,
-                    y: 2
+                    y: max(1, 2 * scale)
                 )
         }
     }
@@ -318,6 +323,8 @@ private struct CleanTicksOverlay: View {
     let center: CGPoint
     let radius: CGFloat
     let trackLineWidth: CGFloat
+    let scale: CGFloat
+    let showLabels: Bool
     @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
@@ -326,9 +333,9 @@ private struct CleanTicksOverlay: View {
                 let angleDeg = config.angleDegrees(forFraction: tick.fraction)
                 let angleRad = angleDeg * .pi / 180.0
                 let isMajor = tick.isMajor
-                let tickLen: CGFloat = isMajor ? max(4, radius * 0.08) : max(2.5, radius * 0.04)
-                let innerR = radius - trackLineWidth / 2 - 2 - tickLen
-                let outerR = radius - trackLineWidth / 2 - 2
+                let tickLen: CGFloat = isMajor ? max(3.0, 4.5 * scale) : max(1.8, 2.5 * scale)
+                let outerR = radius - trackLineWidth / 2 - 1.5 * scale
+                let innerR = outerR - tickLen
                 
                 CleanTickLineShape(
                     center: center,
@@ -340,17 +347,18 @@ private struct CleanTicksOverlay: View {
                     isMajor
                         ? (colorScheme == .dark ? MoraxTheme.textPrimary.opacity(0.65) : MoraxTheme.textSecondary)
                         : (colorScheme == .dark ? MoraxTheme.textMuted.opacity(0.3) : MoraxTheme.border),
-                    lineWidth: isMajor ? 1.2 : 0.8
+                    lineWidth: isMajor ? max(0.9, 1.2 * scale) : max(0.6, 0.8 * scale)
                 )
                 
                 // Tick Label for Major Ticks
-                if isMajor && !tick.label.isEmpty && radius > 46 {
-                    let labelR = innerR - max(5, radius * 0.10)
+                if isMajor && !tick.label.isEmpty && showLabels {
+                    let labelR = innerR - 6.5 * scale
                     let lx = center.x + labelR * CGFloat(cos(angleRad))
                     let ly = center.y + labelR * CGFloat(sin(angleRad))
                     
                     Text(tick.label)
-                        .font(.system(size: max(6.5, radius * 0.11), weight: .bold, design: .rounded))
+                        .font(.system(size: max(5.5, 6.8 * scale), weight: .bold, design: .rounded))
+                        .fixedSize()
                         .foregroundStyle(MoraxTheme.textSecondary)
                         .position(x: lx, y: ly)
                 }
@@ -384,7 +392,8 @@ private struct CleanDigitalHUDReadout: View {
     let subtitle: String?
     let statusText: String
     let accentColor: Color
-    let radius: CGFloat
+    let scale: CGFloat
+    let showIcon: Bool
     let center: CGPoint
     @Environment(\.colorScheme) private var colorScheme
     
@@ -392,7 +401,7 @@ private struct CleanDigitalHUDReadout: View {
         let t = title.lowercased()
         if t.contains("cpu") { return "cpu" }
         if t.contains("gpu") { return "display" }
-        if t.contains("memory") || t.contains("ram") || t.contains("unifi") { return "memorychip" }
+        if t.contains("memory") || t.contains("ram") || t.contains("unifi") || t.contains("mémoire") { return "memorychip" }
         if t.contains("swap") { return "arrow.triangle.2.circlepath" }
         if t.contains("power") || t.contains("puissance") { return "bolt.fill" }
         if t.contains("buffer") || t.contains("stockage") || t.contains("disk") { return "internaldrive" }
@@ -400,70 +409,75 @@ private struct CleanDigitalHUDReadout: View {
     }
     
     var body: some View {
-        VStack(spacing: 2) {
-            // Category Icon Badge
-            if radius > 42 {
+        let iconSize: CGFloat = max(6.5, 9.5 * scale)
+        let numberSize: CGFloat = max(10.5, 20.0 * scale)
+        let unitSize: CGFloat = max(6.5, 9.5 * scale)
+        let titleSize: CGFloat = max(5.5, 7.2 * scale)
+        let statusSize: CGFloat = max(5.5, 6.8 * scale)
+        let subtitleSize: CGFloat = max(5.5, 6.8 * scale)
+        let isDark = colorScheme == .dark
+        let statusBg: Color = isDark ? accentColor.opacity(0.15) : accentColor.opacity(0.12)
+        let statusStroke: Color = isDark ? Color.clear : accentColor.opacity(0.35)
+        let statusHPadding: CGFloat = max(3.5, 5.0 * scale)
+        let statusVPadding: CGFloat = max(0.8, 1.2 * scale)
+
+        VStack(spacing: max(1.0, 2.0 * scale)) {
+            if showIcon {
                 Image(systemName: iconForTitle)
-                    .font(.system(size: max(8, radius * 0.16), weight: .bold))
+                    .font(.system(size: iconSize, weight: .bold))
                     .foregroundStyle(accentColor)
-                    .padding(3)
+                    .padding(max(1.5, 2.5 * scale))
                     .background(accentColor.opacity(0.12))
                     .clipShape(Circle())
             }
             
-            // Primary Numeric Value + Unit
-            HStack(alignment: .firstTextBaseline, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: max(1.5, 2.0 * scale)) {
                 Text(numberString)
-                    .font(.system(size: max(14, radius * 0.34), weight: .bold, design: .rounded))
+                    .font(.system(size: numberSize, weight: .bold, design: .rounded))
                     .tabularFigures()
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(0.55)
                 
                 Text(unit)
-                    .font(.system(size: max(8, radius * 0.16), weight: .bold, design: .rounded))
+                    .font(.system(size: unitSize, weight: .bold, design: .rounded))
                     .foregroundStyle(accentColor)
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            .frame(maxWidth: 82.0 * scale)
             
-            // Category Title
             Text(title.uppercased())
-                .font(.system(size: max(7.5, radius * 0.11), weight: .bold))
+                .font(.system(size: titleSize, weight: .bold))
                 .foregroundStyle(MoraxTheme.textSecondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.65)
+                .frame(maxWidth: 84.0 * scale)
             
-            // Status Pill (CleanMyMac style)
             Text(statusText)
-                .font(.system(size: max(7, radius * 0.10), weight: .bold))
+                .font(.system(size: statusSize, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(accentColor)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(
-                    colorScheme == .dark
-                        ? accentColor.opacity(0.15)
-                        : accentColor.opacity(0.12)
-                )
-                .overlay(
-                    Capsule()
-                        .stroke(colorScheme == .dark ? Color.clear : accentColor.opacity(0.35), lineWidth: 0.75)
-                )
+                .padding(.horizontal, statusHPadding)
+                .padding(.vertical, statusVPadding)
+                .background(statusBg)
+                .overlay(Capsule().stroke(statusStroke, lineWidth: 0.75))
                 .clipShape(.capsule)
             
-            // Subtitle
-            if let sub = subtitle, radius > 48 {
+            if let sub = subtitle {
                 Text(sub)
-                    .font(.system(size: max(7, radius * 0.09), weight: .medium, design: .monospaced))
+                    .font(.system(size: subtitleSize, weight: .medium, design: .monospaced))
                     .foregroundStyle(MoraxTheme.textMuted)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.top, 1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: 96.0 * scale)
+                    .padding(.top, max(0.5, 1.0 * scale))
             }
         }
-        // Keep the readout inside the dial face instead of spilling over the arc.
-        .frame(maxWidth: radius * 1.5)
-        .position(center)
+        // Shift slightly downward into the wide waist and open bottom mouth of the 260° arc
+        // so the top icon and numeric readout stay clear of the upper/side tick labels.
+        .position(x: center.x, y: center.y + 7.5 * scale)
     }
 }
 
@@ -491,13 +505,14 @@ public struct UnavailableGaugePlaceholder: View {
     public var body: some View {
         GeometryReader { geometry in
             let size = min(geometry.size.width, geometry.size.height)
+            let s = max(0.45, size / 150.0)
             let center = CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)
-            let radius = max(24, size / 2 - 8)
-            let trackLineWidth: CGFloat = max(5, radius * 0.11)
+            let radius = 63.0 * s
+            let trackLineWidth: CGFloat = max(3.5, 7.0 * s)
             
             ZStack {
                 // Glass Disc
-                CleanDialFaceDisc(radius: radius)
+                CleanDialFaceDisc(radius: radius, scale: s)
                 
                 // Dashed Track Arc (260°)
                 GaugeArcShape(
@@ -508,31 +523,36 @@ public struct UnavailableGaugePlaceholder: View {
                 )
                 .stroke(
                     MoraxTheme.border.opacity(0.6),
-                    style: StrokeStyle(lineWidth: trackLineWidth, lineCap: .round, dash: [4, 6])
+                    style: StrokeStyle(lineWidth: trackLineWidth, lineCap: .round, dash: [max(2.5, 4 * s), max(3.5, 6 * s)])
                 )
                 
                 // Center Icon & Reason
-                VStack(spacing: 3) {
+                VStack(spacing: max(1.5, 3.0 * s)) {
                     Image(systemName: iconName)
-                        .font(.system(size: max(14, radius * 0.28), weight: .semibold))
+                        .font(.system(size: max(9.5, 17.5 * s), weight: .semibold))
                         .foregroundStyle(MoraxTheme.textMuted)
                     
                     Text("—")
-                        .font(.system(size: max(14, radius * 0.32), weight: .bold, design: .rounded))
+                        .font(.system(size: max(10, 20.0 * s), weight: .bold, design: .rounded))
                         .foregroundStyle(MoraxTheme.textMuted)
                     
                     Text(title.uppercased())
-                        .font(.system(size: max(7, radius * 0.12), weight: .semibold))
+                        .font(.system(size: max(5.5, 7.5 * s), weight: .semibold))
                         .foregroundStyle(MoraxTheme.textMuted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: 84.0 * s)
                     
                     Text(reason)
-                        .font(.system(size: max(6.5, radius * 0.10), weight: .medium))
+                        .font(.system(size: max(5.5, 6.5 * s), weight: .medium))
                         .foregroundStyle(Color(hex: style.primaryAccentHex).opacity(0.85))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
+                        .padding(.horizontal, max(3.5, 5.0 * s))
+                        .padding(.vertical, max(0.8, 1.0 * s))
                         .background(Color(hex: style.primaryAccentHex).opacity(0.12))
                         .clipShape(.capsule)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .frame(maxWidth: 92.0 * s)
                 }
                 .position(center)
             }

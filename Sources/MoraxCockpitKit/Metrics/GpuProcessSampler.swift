@@ -27,9 +27,17 @@ public enum GpuProcessSampler {
     
     /// Collecte les données brutes d'utilisation GPU pour tous les clients actifs dans l'IORegistry.
     public static func collectRawEntries() -> [RawGpuProcessEntry] {
+        let primary = collectRawEntries(matching: "IOAccelerator")
+        if !primary.isEmpty {
+            return primary
+        }
+        return collectRawEntries(matching: "AGXAccelerator")
+    }
+
+    private static func collectRawEntries(matching serviceName: String) -> [RawGpuProcessEntry] {
         var rawEntries: [pid_t: (name: String, accumulatedGpuTimeNs: UInt64, lastSubmittedTime: UInt64)] = [:]
         var iterator: io_iterator_t = 0
-        let matching = IOServiceMatching("IOAccelerator")
+        let matching = IOServiceMatching(serviceName)
         let result = IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator)
         guard result == kIOReturnSuccess, iterator != 0 else {
             return []

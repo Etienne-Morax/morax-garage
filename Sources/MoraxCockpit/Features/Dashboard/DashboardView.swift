@@ -23,79 +23,85 @@ public struct DashboardView: View {
     }
     
     public var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                // 1. Cockpit Header Bar & Status
-                CockpitHeaderBar()
+        GeometryReader { proxy in
+            let scaleMetrics = DashboardScaleMetrics(availableWidth: proxy.size.width)
 
-                DiagnosticAttentionCard()
-                
-                // 2. Full Disk Access Banner (if not active)
-                FullDiskAccessObserver { hasFullDiskAccess, service in
-                    if !hasFullDiskAccess {
-                        FullDiskAccessBanner(permissionsService: service)
+            ScrollView {
+                VStack(alignment: .leading, spacing: scaleMetrics.sectionSpacing) {
+                    // 1. Cockpit Header Bar & Status
+                    CockpitHeaderBar()
+
+                    DiagnosticAttentionCard()
+                    
+                    // 2. Full Disk Access Banner (if not active)
+                    FullDiskAccessObserver { hasFullDiskAccess, service in
+                        if !hasFullDiskAccess {
+                            FullDiskAccessBanner(permissionsService: service)
+                        }
                     }
-                }
-                
-                // 3. Abonnement Claude (limites lues dans la ligne d'état de Claude Code, sur accord)
-                if claudeRateLimits.isInstalled {
-                    ClaudeSubscriptionCard(snapshot: claudeRateLimits.snapshot)
-                }
+                    
+                    // 3. Abonnement Claude (limites lues dans la ligne d'état de Claude Code, sur accord)
+                    if claudeRateLimits.isInstalled {
+                        ClaudeSubscriptionCard(snapshot: claudeRateLimits.snapshot)
+                    }
 
-                // 3b. Compteurs Forfaits IA
-                if showUsageQuotas {
-                    UsageQuotaCard()
-                }
-                
-                // 4. Compteurs DeepSeek API, OpenAI API, Anthropic API, Muse Code (Meta) & Higgsfield AI sur la même ligne
-                let paidSpends = PaidSpendLineup.resolve(
-                    cockpitSpends: showUsageQuotas ? (usageQuotaService.cachedSnapshot?.paidApiMonthToDate ?? []) : nil,
-                    billedOpenAI: openAICostsService.spend,
-                    billedAnthropic: anthropicCostsService.spend
-                )
-                let showPaidSpends = !paidSpends.isEmpty
-                let showMetaMuse = showMetaMuseGauge
-                let showHiggsfield = showHiggsfieldGauge
+                    // 3b. Compteurs Forfaits IA
+                    if showUsageQuotas {
+                        UsageQuotaCard()
+                    }
+                    
+                    // 4. Compteurs DeepSeek API, OpenAI API, Anthropic API, Muse Code (Meta) & Higgsfield AI sur la même ligne
+                    let paidSpends = PaidSpendLineup.resolve(
+                        cockpitSpends: showUsageQuotas ? (usageQuotaService.cachedSnapshot?.paidApiMonthToDate ?? []) : nil,
+                        billedOpenAI: openAICostsService.spend,
+                        billedAnthropic: anthropicCostsService.spend
+                    )
+                    let showPaidSpends = !paidSpends.isEmpty
+                    let showMetaMuse = showMetaMuseGauge
+                    let showHiggsfield = showHiggsfieldGauge
 
-                if showPaidSpends || showMetaMuse || showHiggsfield {
-                    BalancedGrid(minItemWidth: DashboardLayout.creditCardMinWidth, spacing: DashboardLayout.gridSpacing) {
-                        if showPaidSpends {
-                            ForEach(paidSpends) { spend in
-                                PaidSpendCard(spend: spend)
+                    if showPaidSpends || showMetaMuse || showHiggsfield {
+                        BalancedGrid(minItemWidth: scaleMetrics.creditCardMinWidth, spacing: scaleMetrics.gridSpacing) {
+                            if showPaidSpends {
+                                ForEach(paidSpends) { spend in
+                                    PaidSpendCard(spend: spend)
+                                }
+                            }
+
+                            if showMetaMuse {
+                                MetaMuseCreditCard()
+                            }
+
+                            if showHiggsfield {
+                                HiggsfieldCreditCard()
                             }
                         }
-
-                        if showMetaMuse {
-                            MetaMuseCreditCard()
-                        }
-
-                        if showHiggsfield {
-                            HiggsfieldCreditCard()
-                        }
                     }
-                }
-                
-                // 5. PANORAMIC INSTRUMENT BINNACLE (Hero Pod: CPU, RAM, Swap, GPU, Puissance, Buffer)
-                if showCockpitBinnacle {
-                    PanoramicInstrumentBinnacle()
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .move(edge: .top)),
-                            removal: .opacity.combined(with: .scale(scale: 0.98))
-                        ))
-                }
-                
-                // 5. Secondary Telemetry Deck: Live Network, Top CPU Apps & Top RAM Apps
-                LiveSecondaryDeckSection()
-
-                // 6. Application, Browser & System Cache Gauges Card
-                AppAndSystemCacheCard(
-                    onInspectDomain: { domain in
-                        selectedDomainForDetails = domain
+                    
+                    // 5. PANORAMIC INSTRUMENT BINNACLE (Hero Pod: CPU, RAM, Swap, GPU, Puissance, Buffer)
+                    if showCockpitBinnacle {
+                        PanoramicInstrumentBinnacle()
+                            .transition(.asymmetric(
+                                insertion: .opacity.combined(with: .move(edge: .top)),
+                                removal: .opacity.combined(with: .scale(scale: 0.98))
+                            ))
                     }
-                )
+                    
+                    // 5. Secondary Telemetry Deck: Live Network, Top CPU Apps & Top RAM Apps
+                    LiveSecondaryDeckSection()
+
+                    // 6. Application, Browser & System Cache Gauges Card
+                    AppAndSystemCacheCard(
+                        onInspectDomain: { domain in
+                            selectedDomainForDetails = domain
+                        }
+                    )
+                }
+                .padding(.horizontal, scaleMetrics.outerHorizontalPadding)
+                .padding(.vertical, scaleMetrics.outerVerticalPadding)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .environment(\.dashboardScale, scaleMetrics)
         }
         .background(CleanMyMacBackground())
         .sheet(item: $selectedDomainForDetails, content: CacheBreakdownDetailSheet.init)
@@ -127,9 +133,10 @@ enum DashboardLayout {
 private struct LiveSecondaryDeckSection: View {
     @State private var networkMetrics = NetworkMetricsService.shared
     @State private var processMetrics = ProcessMetricsService.shared
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     var body: some View {
-        BalancedGrid(minItemWidth: DashboardLayout.telemetryCardMinWidth, spacing: DashboardLayout.gridSpacing) {
+        BalancedGrid(minItemWidth: scaleMetrics.telemetryCardMinWidth, spacing: scaleMetrics.gridSpacing) {
             NetworkTelemetryCard(snapshot: networkMetrics.currentSnapshot)
             TopCpuAppsCard(snapshot: processMetrics.currentSnapshot)
             TopGpuAppsCard(snapshot: processMetrics.currentSnapshot)
@@ -146,6 +153,7 @@ private struct CockpitHeaderBar: View {
     @State private var purgeModel = ClaudeSpacePurgeModel.shared
     @State private var feedbackMessage: String? = nil
     @State private var feedbackColor: Color = MoraxTheme.warningAmber
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     /// How long the Mode Vibe result banner stays before it clears itself.
     private static let feedbackDisplayNanoseconds: UInt64 = 6_000_000_000
@@ -161,190 +169,188 @@ private struct CockpitHeaderBar: View {
         }
     }
 
+    @ViewBuilder
     private var headerRow: some View {
-        HStack(alignment: .center, spacing: 10) {
-            // Title & Subtitle Section
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
-                    Text("TABLEAU DE BORD")
-                        .font(.system(size: 16, weight: .black, design: .rounded))
-                        .foregroundStyle(MoraxTheme.textPrimary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                    
-                    Text("TÉLÉMÉTRIE")
-                        .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            LinearGradient(
-                                colors: [MoraxTheme.electricCyan.opacity(0.22), MoraxTheme.neonViolet.opacity(0.18)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
-                        )
-                        .foregroundStyle(MoraxTheme.electricBlue)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4)
-                                .stroke(MoraxTheme.electricBlue.opacity(0.35), lineWidth: 1)
-                        )
-                        .clipShape(.rect(cornerRadius: 4))
-                        .fixedSize(horizontal: true, vertical: false)
+        if scaleMetrics.availableWidth < 600 {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 8) {
+                    titleCluster
+                    Spacer(minLength: 6)
+                    refreshButton
                 }
-                
-                ViewThatFits(in: .horizontal) {
-                    Text("Télémétrie système en temps réel & diagnostic de performance")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(MoraxTheme.textSecondary)
-                        .lineLimit(1)
-                    
-                    Text("Télémétrie système en temps réel")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(MoraxTheme.textSecondary)
-                        .lineLimit(1)
-                    
-                    Text("Télémétrie temps réel")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(MoraxTheme.textSecondary)
-                        .lineLimit(1)
-                    
-                    EmptyView()
+                HStack(spacing: scaleMetrics.isVeryCompact ? 4 : 5) {
+                    TelemetryStatusPill()
+                    vibeButton
+                    ClaudePurgeHeaderButton()
+                        .disabled(isBoosting)
+                    miniCockpitButton
+                    UptimePill()
+                    Spacer(minLength: 0)
                 }
             }
-            
-            Spacer(minLength: 8)
-            
-            // Actions & Metrics Cluster (Auto-abbreviating when constrained)
-            HStack(spacing: 7) {
-                // 1. Live Telemetry Status Pill
-                TelemetryStatusPill()
-
-                // 2. Mode Vibe Coding Button
-                vibeButton
-
-                // 3. Libérer l'espace: purge of Claude Code session leftovers
-                ClaudePurgeHeaderButton()
-                    .disabled(isBoosting)
-
-                // 4. Toggle Mini Cockpit HUD Floating Button
-                Button(action: {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        let newState = !settings.miniCockpitEnabled
-                        settings.miniCockpitEnabled = newState
-                        if newState {
-                            MiniCockpitWindowController.shared.showMiniCockpit(onOpenMainWindow: {
-                                MainWindowOpener.shared.open()
-                            })
-                        } else {
-                            MiniCockpitWindowController.shared.hideMiniCockpit()
-                        }
-                    }
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: settings.miniCockpitEnabled ? "macwindow.on.rectangle" : "macwindow")
-                            .font(.system(size: 10, weight: .bold))
-                        
-                        ViewThatFits(in: .horizontal) {
-                            Text(settings.miniCockpitEnabled ? String(localized: "Mini Cockpit (Actif)") : String(localized: "Mini Cockpit"))
-                                .font(.system(size: 10, weight: .bold))
-                                .lineLimit(1)
-                                .fixedSize()
-                            
-                            Text(settings.miniCockpitEnabled ? String(localized: "Mini HUD (Actif)") : String(localized: "Mini HUD"))
-                                .font(.system(size: 10, weight: .bold))
-                                .lineLimit(1)
-                                .fixedSize()
-                            
-                            Text(settings.miniCockpitEnabled ? "HUD" : "HUD")
-                                .font(.system(size: 10, weight: .bold))
-                                .lineLimit(1)
-                                .fixedSize()
-                            
-                            EmptyView()
-                        }
-                    }
-                    .foregroundStyle(settings.miniCockpitEnabled ? MoraxTheme.electricCyan : MoraxTheme.textSecondary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(settings.miniCockpitEnabled ? MoraxTheme.electricCyan.opacity(0.16) : MoraxTheme.surfaceSubtle.opacity(0.6))
-                    .overlay(
-                        Capsule()
-                            .stroke(settings.miniCockpitEnabled ? MoraxTheme.electricCyan.opacity(0.45) : MoraxTheme.border.opacity(0.6), lineWidth: 1)
-                    )
-                    .clipShape(.capsule)
+        } else {
+            HStack(alignment: .center, spacing: scaleMetrics.scaled(10, min: 6)) {
+                titleCluster
+                Spacer(minLength: 6)
+                HStack(spacing: scaleMetrics.isCompact ? 5 : 7) {
+                    TelemetryStatusPill()
+                    vibeButton
+                    ClaudePurgeHeaderButton()
+                        .disabled(isBoosting)
+                    miniCockpitButton
+                    UptimePill()
+                    refreshButton
                 }
-                .buttonStyle(.plain)
-                .help(settings.miniCockpitEnabled ? String(localized: "Masquer le Mini Cockpit (HUD Always-On flottant)") : String(localized: "Activer le Mini Cockpit (HUD Always-On flottant)"))
-                .fixedSize(horizontal: true, vertical: false)
-                
-                // 5. Uptime Pill
-                UptimePill()
-                
-                // 6. Refresh Button
-                Button(action: {
-                    isRefreshing = true
-                    Task {
-                        await CacheTelemetryService.shared.refreshCacheTelemetry(force: true)
-                        await ProcessMetricsService.shared.refreshNow()
-                        await HiggsfieldCreditService.shared.refresh()
-                        await UsageQuotaService.shared.refresh()
-                        await ClaudeRateLimitService.shared.refresh()
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                        isRefreshing = false
-                    }
-                }) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(MoraxTheme.textPrimary)
-                        .rotationEffect(.degrees(isRefreshing ? 360 : 0))
-                        .animation(isRefreshing ? .linear(duration: 0.6) : .default, value: isRefreshing)
-                        .padding(6)
-                        .background(MoraxTheme.surfaceSubtle.opacity(0.7))
-                        .overlay(
-                            Circle()
-                                .stroke(MoraxTheme.border.opacity(0.7), lineWidth: 1)
-                        )
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Rafraîchir les métriques")
-                .fixedSize()
             }
         }
     }
 
+    private var titleCluster: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: scaleMetrics.isCompact ? 5 : 7) {
+                Text("TABLEAU DE BORD")
+                    .font(.system(size: scaleMetrics.fontSize(16, min: 12.5), weight: .black, design: .rounded))
+                    .foregroundStyle(MoraxTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                Text("TÉLÉMÉTRIE")
+                    .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                    .padding(.horizontal, scaleMetrics.isCompact ? 5 : 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        LinearGradient(
+                            colors: [MoraxTheme.electricCyan.opacity(0.22), MoraxTheme.neonViolet.opacity(0.18)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .foregroundStyle(MoraxTheme.electricBlue)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(MoraxTheme.electricBlue.opacity(0.35), lineWidth: 1)
+                    )
+                    .clipShape(.rect(cornerRadius: 4))
+            }
+
+            Text(subtitleText)
+                .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .medium))
+                .foregroundStyle(MoraxTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    private var subtitleText: String {
+        if scaleMetrics.availableWidth >= 880 {
+            return String(localized: "Télémétrie système en temps réel & diagnostic de performance")
+        } else if scaleMetrics.availableWidth >= 660 {
+            return String(localized: "Télémétrie système en temps réel")
+        } else {
+            return String(localized: "Télémétrie temps réel")
+        }
+    }
+
+    private var miniCockpitButton: some View {
+        let hPad: CGFloat = scaleMetrics.isVeryCompact ? 5 : (scaleMetrics.isCompact ? 6.5 : 9)
+        let vPad: CGFloat = scaleMetrics.isCompact ? 4 : 5
+
+        return Button(action: {
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                let newState = !settings.miniCockpitEnabled
+                settings.miniCockpitEnabled = newState
+                if newState {
+                    MiniCockpitWindowController.shared.showMiniCockpit(onOpenMainWindow: {
+                        MainWindowOpener.shared.open()
+                    })
+                } else {
+                    MiniCockpitWindowController.shared.hideMiniCockpit()
+                }
+            }
+        }) {
+            HStack(spacing: scaleMetrics.isCompact ? 3.5 : 5) {
+                Image(systemName: settings.miniCockpitEnabled ? "macwindow.on.rectangle" : "macwindow")
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold))
+
+                Text(miniCockpitLabel)
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(settings.miniCockpitEnabled ? MoraxTheme.electricCyan : MoraxTheme.textSecondary)
+            .padding(.horizontal, hPad)
+            .padding(.vertical, vPad)
+            .background(settings.miniCockpitEnabled ? MoraxTheme.electricCyan.opacity(0.16) : MoraxTheme.surfaceSubtle.opacity(0.6))
+            .overlay(
+                Capsule()
+                    .stroke(settings.miniCockpitEnabled ? MoraxTheme.electricCyan.opacity(0.45) : MoraxTheme.border.opacity(0.6), lineWidth: 1)
+            )
+            .clipShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .help(settings.miniCockpitEnabled ? String(localized: "Masquer le Mini Cockpit (HUD Always-On flottant)") : String(localized: "Activer le Mini Cockpit (HUD Always-On flottant)"))
+    }
+
+    private var miniCockpitLabel: String {
+        if scaleMetrics.availableWidth >= 860 {
+            return settings.miniCockpitEnabled ? String(localized: "Mini Cockpit (Actif)") : String(localized: "Mini Cockpit")
+        } else {
+            return "HUD"
+        }
+    }
+
+    private var refreshButton: some View {
+        Button(action: {
+            isRefreshing = true
+            Task {
+                await CacheTelemetryService.shared.refreshCacheTelemetry(force: true)
+                await ProcessMetricsService.shared.refreshNow()
+                await HiggsfieldCreditService.shared.refresh()
+                await UsageQuotaService.shared.refresh()
+                await ClaudeRateLimitService.shared.refresh()
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                isRefreshing = false
+            }
+        }) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold))
+                .foregroundStyle(MoraxTheme.textPrimary)
+                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
+                .animation(isRefreshing ? .linear(duration: 0.6) : .default, value: isRefreshing)
+                .padding(scaleMetrics.isCompact ? 5 : 6)
+                .background(MoraxTheme.surfaceSubtle.opacity(0.7))
+                .overlay(
+                    Circle()
+                        .stroke(MoraxTheme.border.opacity(0.7), lineWidth: 1)
+                )
+                .clipShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Rafraîchir les métriques")
+    }
+
     private var vibeButton: some View {
-        Button(action: runVibeBoost) {
-            HStack(spacing: 5) {
+        let hPad: CGFloat = scaleMetrics.isVeryCompact ? 5 : (scaleMetrics.isCompact ? 6.5 : 9)
+        let vPad: CGFloat = scaleMetrics.isCompact ? 4 : 5
+
+        return Button(action: runVibeBoost) {
+            HStack(spacing: scaleMetrics.isCompact ? 3.5 : 5) {
                 if isBoosting {
                     ProgressView()
                         .controlSize(.mini)
                 } else {
                     Image(systemName: "bolt.fill")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold))
                 }
 
-                ViewThatFits(in: .horizontal) {
-                    Text(isBoosting ? String(localized: "Boost en cours...") : String(localized: "Mode Vibe Coding"))
-                        .font(.system(size: 10, weight: .bold))
-                        .lineLimit(1)
-                        .fixedSize()
-
-                    Text(isBoosting ? String(localized: "Boost...") : String(localized: "Mode Vibe"))
-                        .font(.system(size: 10, weight: .bold))
-                        .lineLimit(1)
-                        .fixedSize()
-
-                    Text("Vibe")
-                        .font(.system(size: 10, weight: .bold))
-                        .lineLimit(1)
-                        .fixedSize()
-                }
+                Text(vibeLabel)
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold))
+                    .lineLimit(1)
             }
             .foregroundStyle(MoraxTheme.warningAmber)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
+            .padding(.horizontal, hPad)
+            .padding(.vertical, vPad)
             .background(MoraxTheme.warningAmber.opacity(0.16))
             .overlay(
                 Capsule()
@@ -355,7 +361,16 @@ private struct CockpitHeaderBar: View {
         .buttonStyle(.plain)
         .help("Optimise le système pour le Vibe Coding : ferme les simulateurs, tue les démons git fsmonitor et les processus orphelins")
         .disabled(isBoosting || purgeModel.phase == .purging)
-        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var vibeLabel: String {
+        if scaleMetrics.availableWidth >= 980 {
+            return isBoosting ? String(localized: "Boost en cours...") : String(localized: "Mode Vibe Coding")
+        } else if scaleMetrics.availableWidth >= 660 {
+            return isBoosting ? String(localized: "Boost...") : String(localized: "Mode Vibe")
+        } else {
+            return "Vibe"
+        }
     }
 
     private func runVibeBoost() {
@@ -422,35 +437,29 @@ private struct CockpitHeaderBar: View {
 /// sample only re-renders these pills instead of the whole header bar.
 private struct TelemetryStatusPill: View {
     @State private var metrics = SystemMetricsService.shared
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     private var snapshot: SystemSnapshot {
         metrics.currentSnapshot
     }
     
     var body: some View {
-        HStack(spacing: 5) {
+        let hPad: CGFloat = scaleMetrics.isVeryCompact ? 5 : (scaleMetrics.isCompact ? 6.5 : 9)
+        let vPad: CGFloat = scaleMetrics.isCompact ? 4 : 5
+
+        HStack(spacing: scaleMetrics.isCompact ? 4 : 5) {
             Circle()
                 .fill(telemetryBadgeColor(for: snapshot.status))
-                .frame(width: 7, height: 7)
+                .frame(width: 6.5, height: 6.5)
                 .shadow(color: telemetryBadgeColor(for: snapshot.status).opacity(0.8), radius: 3)
             
-            ViewThatFits(in: .horizontal) {
-                Text(snapshot.status.statusLabel.uppercased())
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .fixedSize()
-                
-                Text(shortStatusLabel(for: snapshot.status))
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                    .lineLimit(1)
-                    .fixedSize()
-                
-                EmptyView()
-            }
-            .foregroundStyle(MoraxTheme.textPrimary)
+            Text(scaleMetrics.availableWidth >= 820 ? snapshot.status.statusLabel.uppercased() : shortStatusLabel(for: snapshot.status))
+                .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .foregroundStyle(MoraxTheme.textPrimary)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
+        .padding(.horizontal, hPad)
+        .padding(.vertical, vPad)
         .background(MoraxTheme.surfaceSubtle.opacity(0.6))
         .overlay(
             Capsule()
@@ -458,7 +467,6 @@ private struct TelemetryStatusPill: View {
         )
         .clipShape(.capsule)
         .help(snapshot.status.description)
-        .fixedSize(horizontal: true, vertical: false)
     }
     
     private func shortStatusLabel(for status: TelemetryStatus) -> String {
@@ -482,21 +490,25 @@ private struct TelemetryStatusPill: View {
 
 private struct UptimePill: View {
     @State private var metrics = SystemMetricsService.shared
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     var body: some View {
+        let hPad: CGFloat = scaleMetrics.isVeryCompact ? 5 : (scaleMetrics.isCompact ? 6 : 8)
+        let vPad: CGFloat = scaleMetrics.isCompact ? 4 : 5
+
         HStack(spacing: 4) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 9))
+                .font(.system(size: scaleMetrics.fontSize(9, min: 7.5)))
                 .foregroundStyle(MoraxTheme.textSecondary)
             
             Text(metrics.currentSnapshot.uptimeFormatted)
-                .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: scaleMetrics.fontSize(9.5, min: 8), weight: .semibold, design: .monospaced))
                 .foregroundStyle(MoraxTheme.textSecondary)
                 .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, hPad)
+        .padding(.vertical, vPad)
         .background(MoraxTheme.surfaceSubtle.opacity(0.6))
         .overlay(
             Capsule()
@@ -504,50 +516,52 @@ private struct UptimePill: View {
         )
         .clipShape(.capsule)
         .help("Temps d'activité système")
-        .fixedSize(horizontal: true, vertical: false)
     }
 }
 
 // MARK: - Full Disk Access Banner
 private struct FullDiskAccessBanner: View {
     var permissionsService: PermissionsService
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: scaleMetrics.scaled(12, min: 8)) {
             ZStack {
                 Circle()
                     .fill(MoraxTheme.warningAmber.opacity(0.18))
-                    .frame(width: 32, height: 32)
+                    .frame(width: scaleMetrics.scaled(32, min: 26), height: scaleMetrics.scaled(32, min: 26))
                 Image(systemName: "lock.shield")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: scaleMetrics.fontSize(15, min: 12), weight: .bold))
                     .foregroundStyle(MoraxTheme.warningAmber)
             }
             
             VStack(alignment: .leading, spacing: 2) {
                 Text("Accès complet au disque requis")
-                    .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(12.5, min: 11), weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textPrimary)
                 Text("Activez l'accès complet au disque dans les Réglages Système pour permettre l'analyse complète des caches pros et agents de lancement.")
-                    .font(.system(size: 11))
+                    .font(.system(size: scaleMetrics.fontSize(11, min: 9.5)))
                     .foregroundStyle(MoraxTheme.textSecondary)
             }
             
-            Spacer()
+            Spacer(minLength: 6)
             
             Button(action: {
                 permissionsService.openAllFilesSettings()
             }) {
                 Text("Configurer...")
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(.system(size: scaleMetrics.fontSize(11.5, min: 10), weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(Color.black)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, scaleMetrics.scaled(12, min: 9))
+                    .padding(.vertical, scaleMetrics.scaled(6, min: 4))
                     .background(MoraxTheme.warningAmber)
                     .clipShape(.capsule)
             }
             .buttonStyle(.plain)
         }
-        .padding(12)
+        .padding(scaleMetrics.cardPadding)
         .background(MoraxTheme.surfaceSubtle.opacity(0.6))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
@@ -565,17 +579,18 @@ private struct PanoramicInstrumentBinnacle: View {
     @AppStorage(AppSettings.diskBufferTargetGBKey) private var diskBufferTargetGB: Double = AppSettings.defaultDiskBufferTargetGB
     @State private var showBufferSettingsPopover = false
     @State private var bufferDraftText = ""
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     private var snapshot: SystemSnapshot {
         metrics.currentSnapshot
     }
     
     // RAM calculations
-    private var ramLoadPercent: Double {
-        snapshot.ramLoadFraction * 100
+    private var ramUsedGB: Double {
+        snapshot.memory.usedGB
     }
-    private var hasKernelPressure: Bool {
-        snapshot.memory.pressureFraction != nil
+    private var ramTotalGB: Double {
+        max(1.0, snapshot.memory.totalGB)
     }
     
     // Swap calculations
@@ -618,15 +633,15 @@ private struct PanoramicInstrumentBinnacle: View {
     
     private var ramConfig: AutomotiveGaugeConfig {
         AutomotiveGaugeConfig(
-            title: hasKernelPressure ? String(localized: "Pression mémoire") : String(localized: "Mémoire Vive"),
-            unit: "%",
+            title: String(localized: "Mémoire Vive"),
+            unit: "GB",
             minValue: 0,
-            maxValue: 100,
-            warningThreshold: 70,
-            criticalThreshold: 85,
+            maxValue: ramTotalGB,
+            warningThreshold: ramTotalGB * 0.80,
+            criticalThreshold: ramTotalGB * 0.90,
             majorTicksCount: 4,
             minorTicksPerInterval: 3,
-            displayDecimals: 0
+            displayDecimals: 1
         )
     }
     
@@ -676,18 +691,24 @@ private struct PanoramicInstrumentBinnacle: View {
     private var hardware: HardwareProfile { HardwareProfile.current }
 
     private var gpuFooterLeft: String {
-        if snapshot.isMacmonActive {
-            return snapshot.gpuFreqMHz.map { String(localized: "Fréq. \(formatFrequency($0))") } ?? "Apple Silicon"
+        if let freq = snapshot.gpuFreqMHz {
+            return String(localized: "Fréq. \(formatFrequency(freq))")
+        }
+        if snapshot.isMacmonActive || snapshot.hasGpuUsage {
+            return hardware.shortCPUName
         }
         return hardware.isIntel ? hardware.shortCPUName : "Standby"
     }
 
     private var gpuFooterRight: String {
-        if snapshot.isMacmonActive {
-            return snapshot.gpuPower > 0 ? String(format: "%.1f W", snapshot.gpuPower) : String(localized: "Nominal")
+        if snapshot.gpuPower > 0 {
+            return String(format: "%.1f W", snapshot.gpuPower)
         }
-        if hardware.isIntel, let temp = snapshot.gpuTemp {
+        if let temp = snapshot.gpuTemp {
             return AppSettings.shared.formattedTemperature(celsius: temp) ?? String(format: "%.0f°C", temp)
+        }
+        if snapshot.isMacmonActive || snapshot.hasPowerMetrics {
+            return String(localized: "Nominal")
         }
         return String(localized: "Natif")
     }
@@ -702,8 +723,10 @@ private struct PanoramicInstrumentBinnacle: View {
         } else if snapshot.gpuPower > 0 {
             return String(format: "%.1f W GPU", snapshot.gpuPower)
         } else {
-            if snapshot.isMacmonActive { return "Apple Silicon GPU" }
-            return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : String(localized: "macmon requis")
+            if snapshot.isMacmonActive || snapshot.hasGpuUsage {
+                return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : "Apple Silicon GPU"
+            }
+            return hardware.isIntel ? "GPU \(hardware.modelIdentifier)" : String(localized: "Indisponible")
         }
     }
     
@@ -738,76 +761,82 @@ private struct PanoramicInstrumentBinnacle: View {
     }
     
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: scaleMetrics.scaled(12, min: 8)) {
             // Canopy Header
             HStack {
-                HStack(spacing: 8) {
+                HStack(spacing: scaleMetrics.scaled(8, min: 5)) {
                     ZStack {
                         Circle()
                             .fill(Color(hex: "#38BDF8").opacity(0.20))
-                            .frame(width: 22, height: 22)
+                            .frame(width: scaleMetrics.scaled(22, min: 18), height: scaleMetrics.scaled(22, min: 18))
                         Image(systemName: "gauge.with.dots.needle.bottom.50percent")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .bold))
                             .foregroundStyle(Color(hex: "#38BDF8"))
                     }
                     
                     Text("INSTRUMENTS PRINCIPAUX")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .rounded))
                         .foregroundStyle(MoraxTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
                 }
                 
-                Spacer()
+                Spacer(minLength: 6)
                 
                 // Live Hardware Badges (Temp & Fans)
-                HStack(spacing: 10) {
+                HStack(spacing: scaleMetrics.scaled(10, min: 6)) {
                     if let temp = snapshot.cpuTemp {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Image(systemName: "thermometer.medium")
-                                .font(.system(size: 10))
+                                .font(.system(size: scaleMetrics.fontSize(10, min: 8.5)))
                                 .foregroundStyle(temp > 80 ? MoraxTheme.neonRose : Color(hex: "#38BDF8"))
                             Text(AppSettings.shared.formattedTemperature(celsius: temp) ?? String(format: "%.1f°C", temp))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .monospaced))
                                 .foregroundStyle(MoraxTheme.textPrimary)
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 8)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, scaleMetrics.scaled(8, min: 6))
                         .padding(.vertical, 3)
                         .background(MoraxTheme.surfaceSubtle.opacity(0.6))
                         .clipShape(.capsule)
                     }
                     
                     if let fan = snapshot.fanSpeedRPM {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4) {
                             Image(systemName: "fan.fill")
-                                .font(.system(size: 10))
+                                .font(.system(size: scaleMetrics.fontSize(10, min: 8.5)))
                                 .foregroundStyle(Color(hex: "#FF2E93"))
                             Text("\(fan) RPM")
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .monospaced))
                                 .foregroundStyle(MoraxTheme.textPrimary)
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 8)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, scaleMetrics.scaled(8, min: 6))
                         .padding(.vertical, 3)
                         .background(MoraxTheme.surfaceSubtle.opacity(0.6))
                         .clipShape(.capsule)
                     }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
+            .padding(.horizontal, scaleMetrics.scaled(16, min: 10))
+            .padding(.top, scaleMetrics.scaled(14, min: 10))
             
             Divider()
                 .overlay(MoraxTheme.border.opacity(0.6))
-                .padding(.horizontal, 14)
+                .padding(.horizontal, scaleMetrics.scaled(14, min: 10))
             
             // RESPONSIVE HERO GAUGES: 6 across when wide, then 3 + 3, 2 + 2 + 2…
             BalancedGrid(
-                minItemWidth: DashboardLayout.dialPodMinWidth,
+                minItemWidth: scaleMetrics.dialPodMinWidth,
                 maxColumns: 6,
-                spacing: 8
+                spacing: scaleMetrics.dialGridSpacing
             ) {
                 dialCards
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 14)
+            .padding(.horizontal, scaleMetrics.scaled(14, min: 8))
+            .padding(.bottom, scaleMetrics.scaled(14, min: 8))
         }
         .cleanGlassCard(cornerRadius: 16, isHovered: isHovered)
         .onHover { hovering in
@@ -840,16 +869,14 @@ private struct PanoramicInstrumentBinnacle: View {
             footerRight: "Comp \(snapshot.memory.formattedCompressed)"
         ) {
             AutomotiveGauge(
-                value: ramLoadPercent,
+                value: ramUsedGB,
                 config: ramConfig,
                 style: style,
                 subtitle: "\(snapshot.memory.formattedUsed) / \(snapshot.memory.formattedTotal)"
             )
             .help("""
-            Jauge = pression mémoire réelle (kern.memorystatus_level) : \(String(format: "%.0f%%", ramLoadPercent)).
-            macOS remplit la RAM de cache qu'il libère à la demande ; la pression mesure le vrai manque de mémoire.
             Décomposition canonique (Moniteur d'activité) :
-            • Mémoire utilisée (RAM physique) : \(snapshot.memory.formattedUsed)
+            • Mémoire utilisée (RAM physique) : \(snapshot.memory.formattedUsed) / \(snapshot.memory.formattedTotal)
             • Mémoire disponible (réutilisable) : \(snapshot.memory.formattedAvailable)
             • Mémoire compressée : \(snapshot.memory.formattedCompressed)
             • Fichiers en cache (inactive) : \(snapshot.memory.formattedCachedFiles)
@@ -881,7 +908,7 @@ private struct PanoramicInstrumentBinnacle: View {
             footerLeft: gpuFooterLeft,
             footerRight: gpuFooterRight
         ) {
-            if snapshot.isMacmonActive || hardware.isIntel {
+            if snapshot.isMacmonActive || snapshot.hasGpuUsage || hardware.isIntel {
                 AutomotiveGauge(
                     value: snapshot.gpuUsage * 100,
                     config: gpuConfig,
@@ -892,7 +919,7 @@ private struct PanoramicInstrumentBinnacle: View {
             } else {
                 UnavailableGaugePlaceholder(
                     title: String(localized: "Charge GPU"),
-                    reason: String(localized: "macmon requis"),
+                    reason: String(localized: "Indisponible"),
                     iconName: "display",
                     style: style
                 )
@@ -900,13 +927,14 @@ private struct PanoramicInstrumentBinnacle: View {
         }
         
         // DIAL 5: SYSTEM POWER & THERMALS (Coral / Rose)
+        let hasPower = snapshot.isMacmonActive || snapshot.hasPowerMetrics
         DialPodCard(
             title: String(localized: "PUISSANCE"),
             gradientColors: [Color(hex: "#FB923C"), Color(hex: "#F43F5E")],
-            footerLeft: snapshot.isMacmonActive ? "CPU: \(String(format: "%.1fW", snapshot.cpuPower))" : "Standby",
-            footerRight: snapshot.isMacmonActive ? "GPU: \(String(format: "%.1fW", snapshot.gpuPower))" : String(localized: "Natif")
+            footerLeft: hasPower ? "CPU: \(String(format: "%.1fW", snapshot.cpuPower))" : "Standby",
+            footerRight: hasPower ? "GPU: \(String(format: "%.1fW", snapshot.gpuPower))" : String(localized: "Natif")
         ) {
-            if snapshot.isMacmonActive {
+            if hasPower {
                 AutomotiveGauge(
                     value: snapshot.systemPower,
                     config: powerConfig,
@@ -916,7 +944,7 @@ private struct PanoramicInstrumentBinnacle: View {
             } else {
                 UnavailableGaugePlaceholder(
                     title: String(localized: "Puissance"),
-                    reason: hardware.isIntel ? String(localized: "Non mesurée sur Intel") : String(localized: "macmon requis"),
+                    reason: hardware.isIntel ? String(localized: "Non mesurée sur Intel") : String(localized: "Indisponible"),
                     iconName: "bolt.slash",
                     style: style
                 )
@@ -1077,6 +1105,7 @@ private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
     let headerAccessory: HeaderAccessory
     let content: Content
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     init(
         title: String,
@@ -1114,11 +1143,13 @@ private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
     
     var body: some View {
         let isDark = colorScheme == .dark
-        VStack(spacing: 6) {
+        VStack(spacing: scaleMetrics.scaled(6, min: 4)) {
             // Header Pill
-            HStack {
+            HStack(spacing: 4) {
                 Text(title)
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(9, min: 7.5), weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .foregroundStyle(
                         LinearGradient(
                             colors: isDark ? gradientColors : highContrastGradientColors,
@@ -1126,14 +1157,14 @@ private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
                             endPoint: .trailing
                         )
                     )
-                Spacer()
+                Spacer(minLength: 2)
                 headerAccessory
             }
             .padding(.horizontal, 4)
             
-            // Gauge Content — capped so dials stay instrument-sized on wide columns
+            // Gauge Content — capped dynamically so dials shrink smoothly instead of jumping up when wrapping
             content
-                .frame(maxWidth: DashboardLayout.dialMaxDiameter)
+                .frame(maxWidth: scaleMetrics.dialMaxDiameter)
                 .frame(maxWidth: .infinity)
             
             // Micro Telemetry Footer
@@ -1141,24 +1172,26 @@ private struct DialPodCard<Content: View, HeaderAccessory: View>: View {
                 Divider()
                     .overlay(MoraxTheme.border.opacity(0.6))
                 
-                HStack {
+                HStack(spacing: 3) {
                     Text(footerLeft)
-                        .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: scaleMetrics.fontSize(8.5, min: 7), weight: .medium, design: .monospaced))
                         .foregroundStyle(MoraxTheme.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                     
                     Spacer(minLength: 2)
                     
                     Text(footerRight)
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: scaleMetrics.fontSize(8.5, min: 7), weight: .bold, design: .monospaced))
                         .foregroundStyle(MoraxTheme.textPrimary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                 }
                 .padding(.horizontal, 2)
                 .padding(.top, 1)
             }
         }
-        .padding(8)
+        .padding(scaleMetrics.scaled(8, min: 5))
         .frame(maxHeight: .infinity, alignment: .top)
         .background(isDark ? MoraxTheme.surfaceSubtle.opacity(0.4) : MoraxTheme.surface.opacity(0.85))
         .overlay(
@@ -1195,6 +1228,7 @@ private struct AppAndSystemCacheCard: View {
     @State private var cacheTelemetry = CacheTelemetryService.shared
     let onInspectDomain: (AppCacheDomainMetrics) -> Void
     @State private var isHovered = false
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     private var snapshot: CacheSnapshot {
         cacheTelemetry.snapshot
@@ -1238,29 +1272,31 @@ private struct AppAndSystemCacheCard: View {
     }
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: scaleMetrics.scaled(12, min: 8)) {
             // Header
-            HStack(alignment: .center) {
-                HStack(spacing: 8) {
+            HStack(alignment: .center, spacing: 6) {
+                HStack(spacing: scaleMetrics.scaled(8, min: 5)) {
                     ZStack {
                         Circle()
                             .fill(MoraxTheme.electricBlue.opacity(0.20))
-                            .frame(width: 22, height: 22)
+                            .frame(width: scaleMetrics.scaled(22, min: 18), height: scaleMetrics.scaled(22, min: 18))
                         Image(systemName: "cylinder.split.1x2.fill")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .bold))
                             .foregroundStyle(MoraxTheme.electricBlue)
                     }
                     
                     Text("EMPREINTE DES CACHES APPS & SYSTÈME")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .rounded))
                         .foregroundStyle(MoraxTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     
                     if isScanning {
                         ProgressView()
                             .controlSize(.mini)
                     }
                     
-                    if let lastScan = formattedLastScanString {
+                    if !scaleMetrics.isCompact, let lastScan = formattedLastScanString {
                         Text("•")
                             .font(.system(size: 9))
                             .foregroundStyle(MoraxTheme.textMuted)
@@ -1272,25 +1308,30 @@ private struct AppAndSystemCacheCard: View {
                                 .font(.system(size: 9.5, weight: .medium))
                         }
                         .foregroundStyle(MoraxTheme.electricBlue)
+                        .lineLimit(1)
                     }
                 }
                 
-                Spacer()
+                Spacer(minLength: 6)
                 
-                HStack(spacing: 10) {
+                HStack(spacing: scaleMetrics.scaled(10, min: 6)) {
                     HStack(spacing: 5) {
                         Text(snapshot.formattedGrandTotal)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(.system(size: scaleMetrics.fontSize(13, min: 11), weight: .bold, design: .rounded))
                             .tabularFigures()
                             .foregroundStyle(isHeavyCache ? MoraxTheme.warningAmber : MoraxTheme.textPrimary)
-                        Text("Caches disque")
-                            .font(.system(size: 9.5, weight: .medium))
-                            .foregroundStyle(MoraxTheme.textMuted)
+                        if !scaleMetrics.isVeryCompact {
+                            Text("Caches disque")
+                                .font(.system(size: scaleMetrics.fontSize(9.5, min: 8.5), weight: .medium))
+                                .foregroundStyle(MoraxTheme.textMuted)
+                                .lineLimit(1)
+                        }
                     }
+                    .fixedSize(horizontal: true, vertical: false)
                     
                     Button(action: triggerRefresh) {
                         Image(systemName: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: scaleMetrics.fontSize(10, min: 9), weight: .bold))
                             .foregroundStyle(MoraxTheme.textPrimary)
                             .rotationEffect(.degrees(isScanning ? 360 : 0))
                             .animation(isScanning ? .linear(duration: 1).repeatForever(autoreverses: false) : .default, value: isScanning)
@@ -1309,7 +1350,7 @@ private struct AppAndSystemCacheCard: View {
             MultiSegmentCacheBar(snapshot: snapshot, isScanning: isScanning)
             
             // Top Aggregation Metrics Row (Adaptive Clean Glass Pills)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: scaleMetrics.cacheAggregateMinWidth), spacing: 8)], spacing: 8) {
                 CacheAggregatePill(
                     title: "Apps Pro",
                     subtitle: "Resolve, LR, PS, C1",
@@ -1339,7 +1380,7 @@ private struct AppAndSystemCacheCard: View {
                 .overlay(MoraxTheme.border.opacity(0.6))
             
             // Per-Domain Interactive Gauges Grid (Adaptive columns based on width)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 8)], spacing: 8) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: scaleMetrics.cacheDomainMinWidth), spacing: 8)], spacing: 8) {
                 ForEach(snapshot.domains) { domain in
                     AppDomainGaugeCard(
                         domain: domain,
@@ -1351,7 +1392,7 @@ private struct AppAndSystemCacheCard: View {
                 }
             }
         }
-        .padding(14)
+        .padding(scaleMetrics.cardPadding)
         .cleanGlassCard(cornerRadius: 16, isHovered: isHovered)
         .onHover { hovering in
             isHovered = hovering
@@ -1440,9 +1481,10 @@ private struct CacheAggregatePill: View {
     let value: String
     let gradientColors: [Color]
     let icon: String
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: scaleMetrics.scaled(8, min: 5)) {
             ZStack {
                 RoundedRectangle(cornerRadius: 6)
                     .fill(
@@ -1452,35 +1494,40 @@ private struct CacheAggregatePill: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                    .frame(width: 24, height: 24)
+                    .frame(width: scaleMetrics.scaled(24, min: 20), height: scaleMetrics.scaled(24, min: 20))
                     .shadow(color: gradientColors.first?.opacity(0.3) ?? .clear, radius: 3)
                 
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: scaleMetrics.fontSize(11, min: 9), weight: .bold))
                     .foregroundStyle(Color.white)
             }
             
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 9), weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 
                 Text(subtitle)
-                    .font(.system(size: 8))
+                    .font(.system(size: scaleMetrics.fontSize(8, min: 7)))
                     .foregroundStyle(MoraxTheme.textMuted)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             
             Spacer(minLength: 4)
             
             Text(value)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(.system(size: scaleMetrics.fontSize(11, min: 9.5), weight: .bold, design: .rounded))
                 .tabularFigures()
                 .foregroundStyle(MoraxTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .padding(.horizontal, scaleMetrics.scaled(10, min: 7))
+        .padding(.vertical, scaleMetrics.scaled(7, min: 5))
         .background(MoraxTheme.surfaceSubtle.opacity(0.5))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
@@ -1497,6 +1544,7 @@ private struct AppDomainGaugeCard: View {
     let onInspect: () -> Void
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dashboardScale) private var scaleMetrics
     
     private var fraction: Double {
         guard grandTotal > 0 else { return 0 }
@@ -1525,27 +1573,30 @@ private struct AppDomainGaugeCard: View {
                 ZStack {
                     Circle()
                         .fill(domainAccentColor.opacity(0.18))
-                        .frame(width: 18, height: 18)
+                        .frame(width: scaleMetrics.scaled(18, min: 15), height: scaleMetrics.scaled(18, min: 15))
                     Image(systemName: domain.iconName)
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: scaleMetrics.fontSize(8.5, min: 7.5), weight: .bold))
                         .foregroundStyle(domainAccentColor)
                 }
                 
-                Text(domain.name)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                Text(scaleMetrics.isCompact ? domain.shortName : domain.name)
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold, design: .rounded))
                     .foregroundStyle(MoraxTheme.textPrimary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 
                 Spacer(minLength: 2)
                 
                 Text(domain.formattedSize)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(10, min: 8.5), weight: .bold, design: .rounded))
                     .tabularFigures()
                     .foregroundStyle(MoraxTheme.textPrimary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 
                 Button(action: onInspect) {
                     Image(systemName: "chevron.right.circle.fill")
-                        .font(.system(size: 10))
+                        .font(.system(size: scaleMetrics.fontSize(10, min: 8.5)))
                         .foregroundStyle(MoraxTheme.textSecondary)
                 }
                 .buttonStyle(.plain)
@@ -1570,7 +1621,7 @@ private struct AppDomainGaugeCard: View {
                 
                 HStack(spacing: 3) {
                     Text(String(format: "%.1f%%", fraction * 100))
-                        .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                        .font(.system(size: scaleMetrics.fontSize(8.5, min: 7.5), weight: .bold, design: .monospaced))
                         .foregroundStyle(MoraxTheme.textSecondary)
                     
                     Text("•")
@@ -1578,14 +1629,14 @@ private struct AppDomainGaugeCard: View {
                         .foregroundStyle(MoraxTheme.textMuted)
                     
                     Text("\(domain.items.count) réc")
-                        .font(.system(size: 8, design: .monospaced))
+                        .font(.system(size: scaleMetrics.fontSize(8, min: 7), design: .monospaced))
                         .foregroundStyle(MoraxTheme.textMuted)
                 }
                 .fixedSize()
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
+        .padding(.horizontal, scaleMetrics.scaled(9, min: 7))
+        .padding(.vertical, scaleMetrics.scaled(7, min: 5))
         .background(MoraxTheme.surfaceSubtle.opacity(isHovered ? 0.7 : 0.45))
         .overlay(
             RoundedRectangle(cornerRadius: 8)

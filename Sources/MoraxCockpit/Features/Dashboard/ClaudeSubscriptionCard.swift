@@ -5,18 +5,24 @@ import MoraxCockpitKit
 /// Shown only once the user turned the status line bridge on in Settings > Comptes.
 struct ClaudeSubscriptionCard: View {
     let snapshot: ClaudeRateLimitSnapshot?
+    @Environment(\.dashboardScale) private var scaleMetrics
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: scaleMetrics.scaled(10, min: 7)) {
             HStack {
                 Text("ABONNEMENT CLAUDE")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .font(.system(size: scaleMetrics.fontSize(12, min: 10), weight: .bold, design: .rounded))
                     .tracking(1.1)
                     .foregroundStyle(MoraxTheme.textPrimary)
-                Spacer()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
                 if let snapshot {
                     Text("Relevé \(snapshot.capturedAt.formatted(.relative(presentation: .named)))")
-                        .font(.caption2).foregroundStyle(MoraxTheme.textMuted)
+                        .font(.caption2)
+                        .foregroundStyle(MoraxTheme.textMuted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
             }
             if let snapshot, !snapshot.isEmpty {
@@ -27,7 +33,7 @@ struct ClaudeSubscriptionCard: View {
                     .font(.caption).foregroundStyle(MoraxTheme.textSecondary)
             }
         }
-        .padding(14)
+        .padding(scaleMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(MoraxTheme.surface)
         .clipShape(.rect(cornerRadius: 12))
